@@ -579,9 +579,9 @@
             .gallery-toolbar > button { width: 100%; white-space: normal; }
             #saveGallerySelectionButton { grid-column: 1 / -1; }
             .gallery-status { grid-column: 1 / -1; min-width: 0; }
-            #imageGrid.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            #imageGrid .gallery-card { display: block; aspect-ratio: 16 / 9; }
-            #imageGrid .gallery-card img { width: 100%; height: 100%; aspect-ratio: auto; }
+            #imageGrid.grid, #albumCurrentMediaGrid.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            #imageGrid .gallery-card, #albumCurrentMediaGrid .gallery-card { display: block; aspect-ratio: 16 / 9; }
+            #imageGrid .gallery-card img, #albumCurrentMediaGrid .gallery-card img { width: 100%; height: 100%; aspect-ratio: auto; }
             .gallery-card .card-body { position: absolute; inset: 0; display: block; padding: var(--space-2); pointer-events: none; }
             .gallery-card .file-name { display: none; }
             .gallery-card .card-actions { position: absolute; right: var(--space-2); bottom: var(--space-2); pointer-events: auto; }
@@ -3350,34 +3350,19 @@
                                 <input type="text" id="albumInlineName" class="album-form-input" placeholder="Örn: İş Güvenliği Duyuruları..." maxlength="100" oninput="checkAlbumDirtyState()">
                             </div>
 
-                            <!-- 2. Yayın Durumu -->
+                            <!-- 2. Günlük Rotasyon -->
                             <div class="album-setting-group">
-                                <label class="album-form-label">Yayın Durumu</label>
+                                <label class="album-form-label">Günlük Rotasyon</label>
                                 <div class="album-inline-switch-box">
-                                    <span id="albumInlineActiveText" class="album-inline-active-text">● Yayında</span>
+                                    <span id="albumInlineRotationToggleText" class="album-inline-active-text" style="color: #64748b;">○ Kapalı</span>
                                     <label class="toggle-switch">
-                                        <input type="checkbox" id="albumInlineIsActive" checked onchange="updateAlbumInlineActiveText(); checkAlbumDirtyState();">
+                                        <input type="checkbox" id="albumInlineDailyRotationToggle" onchange="toggleAlbumInlineRotationSwitch(); checkAlbumDirtyState();">
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
                             </div>
 
-                            <!-- 3. Yayın Modu -->
-                            <div class="album-setting-group">
-                                <label class="album-form-label">Yayın Modu</label>
-                                <div class="theme-options album-mode-options" role="radiogroup" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                                    <label class="theme-option" style="justify-content: center; padding: 9px 8px; text-align: center; font-size: 13px;">
-                                        <input type="radio" name="albumInlineMode" value="all" checked onchange="toggleAlbumInlineModeFields(); checkAlbumDirtyState();">
-                                        <span>Tümünü Yayınla</span>
-                                    </label>
-                                    <label class="theme-option" style="justify-content: center; padding: 9px 8px; text-align: center; font-size: 13px;">
-                                        <input type="radio" name="albumInlineMode" value="daily_rotation" onchange="toggleAlbumInlineModeFields(); checkAlbumDirtyState();">
-                                        <span>Günlük Rotasyon</span>
-                                    </label>
-                                </div>
-                            </div>
-
-                            <!-- 4. Günlük Rotasyon Detayları -->
+                            <!-- 3. Günlük Rotasyon Detayları -->
                             <div id="albumInlineRotationFields" class="album-inline-rotation-box" style="display: none;">
                                 <div class="album-setting-group">
                                     <div class="album-setting-info" style="margin-bottom: 6px;">
@@ -5815,9 +5800,7 @@
 
         function takeAlbumSnapshot() {
             const name = (document.getElementById('albumInlineName')?.value || '').trim();
-            const isActive = Boolean(document.getElementById('albumInlineIsActive')?.checked);
-            const modeInput = document.querySelector('input[name="albumInlineMode"]:checked');
-            const mode = modeInput ? modeInput.value : 'all';
+            const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
             const dailyCount = parseInt(document.getElementById('albumInlineDailyCount')?.value, 10) || 1;
             const orderInput = document.querySelector('input[name="albumInlineRotationOrder"]:checked');
             const rotationOrder = orderInput ? orderInput.value : 'sequential';
@@ -5825,8 +5808,7 @@
 
             return JSON.stringify({
                 name,
-                isActive,
-                mode,
+                isDaily,
                 dailyCount,
                 rotationOrder,
                 mediaFiles
@@ -5856,14 +5838,13 @@
             document.getElementById('albumInlineId').value = isEdit && album ? album.id : '';
             document.getElementById('albumInlineTitle').innerText = isEdit && album ? `${album.name}` : 'Yeni Albüm Oluştur';
             document.getElementById('albumInlineName').value = isEdit && album ? (album.name || '') : '';
-            
-            const isActive = isEdit && album ? Boolean(album.isActive) : true;
-            document.getElementById('albumInlineIsActive').checked = isActive;
-            updateAlbumInlineActiveText();
 
             const isDaily = isEdit && album && album.schedule && album.schedule.mode === 'daily_rotation';
-            const modeInput = document.querySelector(`input[name="albumInlineMode"][value="${isDaily ? 'daily_rotation' : 'all'}"]`);
-            if (modeInput) modeInput.checked = true;
+            const rotationToggle = document.getElementById('albumInlineDailyRotationToggle');
+            if (rotationToggle) {
+                rotationToggle.checked = Boolean(isDaily);
+            }
+            toggleAlbumInlineRotationSwitch();
 
             const dailyCount = (isEdit && album && album.schedule && album.schedule.dailyCount) || 1;
             document.getElementById('albumInlineDailyCount').value = dailyCount;
@@ -5873,13 +5854,18 @@
             const orderInput = document.querySelector(`input[name="albumInlineRotationOrder"][value="${order}"]`);
             if (orderInput) orderInput.checked = true;
 
-            document.getElementById('albumInlineRotationFields').style.display = isDaily ? 'flex' : 'none';
             document.getElementById('albumInlineError').style.display = 'none';
 
             const btnDel = document.getElementById('btnDeleteAlbumInline');
             if (btnDel) btnDel.style.display = isEdit ? 'inline-flex' : 'none';
 
             currentInlineAlbumMedia = new Set(isEdit && album && Array.isArray(album.mediaFiles) ? album.mediaFiles : []);
+
+            if (!savedSelection || savedSelection.size === 0 || !Array.isArray(galleryImages) || galleryImages.length === 0) {
+                if (typeof loadGallery === 'function') {
+                    loadGallery(true).catch(console.error);
+                }
+            }
 
             // Varsayılan olarak Albümdeki Medyalar bölümünü aç, Picker bölümünü gizle
             const contentsSection = document.getElementById('albumContentsSection');
@@ -5910,11 +5896,16 @@
             loadAlbumsList();
         }
 
-        function toggleAlbumInlineModeFields() {
-            const mode = document.querySelector('input[name="albumInlineMode"]:checked');
+        function toggleAlbumInlineRotationSwitch() {
+            const isChecked = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
+            const textEl = document.getElementById('albumInlineRotationToggleText');
+            if (textEl) {
+                textEl.innerText = isChecked ? '● Açık' : '○ Kapalı';
+                textEl.style.color = isChecked ? '#10b981' : '#64748b';
+            }
             const fields = document.getElementById('albumInlineRotationFields');
             if (fields) {
-                fields.style.display = (mode && mode.value === 'daily_rotation') ? 'flex' : 'none';
+                fields.style.display = isChecked ? 'flex' : 'none';
             }
         }
 
@@ -5926,15 +5917,6 @@
             input.value = val;
             if (display) display.innerText = `${val} Medya`;
             checkAlbumDirtyState();
-        }
-
-        function updateAlbumInlineActiveText() {
-            const isChecked = document.getElementById('albumInlineIsActive').checked;
-            const textEl = document.getElementById('albumInlineActiveText');
-            if (textEl) {
-                textEl.innerText = isChecked ? '● Yayında' : '○ Kapalı';
-                textEl.style.color = isChecked ? '#10b981' : '#64748b';
-            }
         }
 
         function updateAlbumInlineSelectedBadge() {
@@ -5984,54 +5966,155 @@
 
             const fragment = document.createDocumentFragment();
             currentInlineAlbumMedia.forEach(fileName => {
+                const isSelected = Boolean(savedSelection && savedSelection.has(fileName));
                 const card = document.createElement('div');
-                card.className = 'card gallery-card album-current-media-card';
+                card.className = 'card gallery-card album-current-media-card' + (isSelected ? ' is-selected' : '');
                 card.dataset.filename = fileName;
+                card.style.position = 'relative';
 
-                const isVid = isVideoExtension(fileName);
+                const isVid = fileName.toLowerCase().endsWith('.mp4');
                 const thumbSrc = `/thumbnails/${encodeURIComponent(fileName)}`;
 
-                let durStr = '';
                 if (isVid) {
                     const meta = (window.galleryMetadata && window.galleryMetadata[fileName]) || {};
                     const durSec = meta.duration ? Math.round(meta.duration) : null;
-                    durStr = durSec ? `${Math.floor(durSec / 60)}:${(durSec % 60).toString().padStart(2, '0')}` : 'MP4';
+                    const durStr = durSec ? `${Math.floor(durSec / 60)}:${(durSec % 60).toString().padStart(2, '0')}` : 'MP4';
+                    const badge = document.createElement('span');
+                    badge.style.cssText = 'position: absolute; top: 8px; left: 8px; background: rgba(8, 145, 178, 0.9); color: #fff; border: 1px solid rgba(165, 243, 252, 0.45); padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; z-index: 3; display: flex; align-items: center; gap: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); pointer-events: none;';
+                    badge.innerText = '▶ ' + durStr;
+                    card.appendChild(badge);
                 }
 
-                card.innerHTML = `
-                    <div style="position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #0f172a;">
-                        <img src="${thumbSrc}" alt="${escapeHtml(fileName)}" loading="lazy" decoding="async" style="width: 100%; height: 100%; object-fit: cover;">
-                        ${isVid ? `<span class="album-media-badge-video">▶ ${durStr}</span>` : ''}
-                        <button class="album-media-remove-btn" type="button" title="Albümden Kaldır">
-                            <svg class="icon"><use href="#icon-x"></use></svg>
-                        </button>
-                    </div>
-                    <div class="card-body" style="padding: 10px 12px;">
-                        <div class="file-name" title="${escapeHtml(fileName)}">${escapeHtml(fileName)}</div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
-                            <span style="font-size: 11.5px; color: #10b981; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
-                                <svg class="icon" style="width: 12px; height: 12px;"><use href="#icon-check"></use></svg> Albümde
-                            </span>
-                            <button class="btn btn-sm btn-back btn-danger-soft album-card-remove-btn" type="button" style="font-size: 11.5px; padding: 2px 8px; border-radius: 6px;" title="Albümden Çıkar">
-                                <svg class="icon" style="width: 12px; height: 12px;"><use href="#icon-trash"></use></svg>
-                                <span>Kaldır</span>
-                            </button>
-                        </div>
-                    </div>
-                `;
+                const image = document.createElement('img');
+                image.alt = fileName;
+                image.loading = 'lazy';
+                if (isVid) {
+                    image.dataset.videoCover = fileName;
+                    if (typeof videoCoverCache !== 'undefined' && videoCoverCache.has(fileName)) {
+                        image.src = videoCoverCache.get(fileName);
+                    } else {
+                        image.src = thumbSrc;
+                        if (typeof ensureVideoCover === 'function') {
+                            ensureVideoCover(fileName);
+                        }
+                    }
+                } else {
+                    image.src = thumbSrc;
+                }
 
-                const removeBtns = card.querySelectorAll('.album-media-remove-btn, .album-card-remove-btn');
-                removeBtns.forEach(btn => {
-                    btn.onclick = (e) => {
-                        e.stopPropagation();
-                        removeMediaFromAlbum(fileName);
-                    };
+                const cardBody = document.createElement('div');
+                cardBody.className = 'card-body';
+
+                const name = document.createElement('div');
+                name.className = 'file-name';
+                name.title = fileName;
+                name.textContent = fileName;
+
+                const actions = document.createElement('div');
+                actions.className = 'card-actions';
+
+                const deleteButton = document.createElement('button');
+                deleteButton.className = 'btn-small btn-delete';
+                deleteButton.type = 'button';
+                deleteButton.title = `Albümden sil: ${fileName}`;
+                deleteButton.setAttribute('aria-label', `Albümden sil: ${fileName}`);
+                deleteButton.innerHTML = '<svg class="icon"><use href="#icon-trash"></use></svg>';
+                deleteButton.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    removeMediaFromAlbum(fileName);
                 });
+
+                const visibilityButton = document.createElement('button');
+                visibilityButton.className = 'btn-small btn-toggle-visibility' + (isSelected ? ' is-visible' : '');
+                visibilityButton.type = 'button';
+                visibilityButton.setAttribute('aria-pressed', String(isSelected));
+                visibilityButton.title = isSelected
+                    ? `Ekranda gösteriliyor: ${fileName}`
+                    : `Ekranda gizli: ${fileName}`;
+                visibilityButton.setAttribute('aria-label', isSelected
+                    ? `Görsel ekranda gösteriliyor: ${fileName}. Gizlemek için tıklayın`
+                    : `Görsel ekranda gizli: ${fileName}. Göstermek için tıklayın`);
+                visibilityButton.innerHTML = `<svg class="icon"><use href="#${isSelected ? 'icon-eye' : 'icon-eye-off'}"></use></svg>`;
+                visibilityButton.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    toggleMediaStreamFromAlbum(fileName, card);
+                });
+
+                actions.append(deleteButton, visibilityButton);
+                cardBody.append(name, actions);
+                card.append(image, cardBody);
 
                 fragment.appendChild(card);
             });
 
             grid.appendChild(fragment);
+        }
+
+        async function toggleMediaStreamFromAlbum(fileName, card) {
+            const isNowVisible = !savedSelection.has(fileName);
+            if (isNowVisible) {
+                savedSelection.add(fileName);
+            } else {
+                savedSelection.delete(fileName);
+            }
+
+            setGalleryImageVisibility(card, isNowVisible);
+
+            const galleryCards = document.querySelectorAll('#imageGrid .gallery-card');
+            for (const gc of galleryCards) {
+                if (gc.dataset.filename === fileName) {
+                    setGalleryImageVisibility(gc, isNowVisible);
+                    break;
+                }
+            }
+
+            const status = document.getElementById('galleryStatus');
+            if (status && Array.isArray(galleryImages)) {
+                status.innerText = `${savedSelection.size} / ${galleryImages.length} görsel seçili`;
+            }
+
+            try {
+                const res = await fetch('/api/gallery/selection', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...getAuthHeaders()
+                    },
+                    body: JSON.stringify({ selectedImages: Array.from(savedSelection) })
+                });
+                if (handleApiError(res)) return;
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    savedSelection = new Set(data.selectedImages);
+                } else {
+                    if (isNowVisible) {
+                        savedSelection.delete(fileName);
+                    } else {
+                        savedSelection.add(fileName);
+                    }
+                    setGalleryImageVisibility(card, !isNowVisible);
+                    for (const gc of galleryCards) {
+                        if (gc.dataset.filename === fileName) {
+                            setGalleryImageVisibility(gc, !isNowVisible);
+                            break;
+                        }
+                    }
+                }
+            } catch (err) {
+                console.error('Yayın durumu kaydedilemedi:', err);
+                if (isNowVisible) {
+                    savedSelection.delete(fileName);
+                } else {
+                    savedSelection.add(fileName);
+                }
+                setGalleryImageVisibility(card, !isNowVisible);
+                for (const gc of galleryCards) {
+                    if (gc.dataset.filename === fileName) {
+                        setGalleryImageVisibility(gc, !isNowVisible);
+                        break;
+                    }
+                }
+            }
         }
 
         function removeMediaFromAlbum(fileName) {
@@ -6197,9 +6280,10 @@
         async function saveAlbumInline() {
             const id = document.getElementById('albumInlineId').value;
             const name = document.getElementById('albumInlineName').value.trim();
-            const isActive = document.getElementById('albumInlineIsActive').checked;
-            const modeInput = document.querySelector('input[name="albumInlineMode"]:checked');
-            const mode = modeInput ? modeInput.value : 'all';
+            const existingAlbum = id ? allAlbums.find(a => a.id === id) : null;
+            const isActive = existingAlbum ? Boolean(existingAlbum.isActive) : true;
+            const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
+            const mode = isDaily ? 'daily_rotation' : 'all';
             const dailyCount = parseInt(document.getElementById('albumInlineDailyCount').value, 10) || 1;
             const orderInput = document.querySelector('input[name="albumInlineRotationOrder"]:checked');
             const rotationOrder = orderInput ? orderInput.value : 'sequential';
