@@ -2057,20 +2057,60 @@
             gap: 14px;
         }
         .album-card {
+            position: relative;
             background: #ffffff;
-            border: 1px solid #e2e8f0;
+            border: 1px solid #cbd5e1;
             border-radius: 10px;
-            overflow: hidden;
+            overflow: visible;
             display: flex;
             flex-direction: column;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-            transition: all 0.15s ease;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
             cursor: pointer;
             user-select: none;
+            margin-top: 8px;
+        }
+        /* Üst üste dizilmiş albüm/fotoğraf destesi katmanı */
+        .album-card::before,
+        .album-card::after {
+            content: '';
+            position: absolute;
+            height: 8px;
+            border-radius: 8px 8px 0 0;
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease;
+            pointer-events: none;
+        }
+        /* 1. Katman (Hemen arkadaki fotoğraf kenarı) */
+        .album-card::before {
+            top: -4px;
+            left: 7px;
+            right: 7px;
+            background: #e2e8f0;
+            border: 1px solid #cbd5e1;
+            border-bottom: none;
+            z-index: 0;
+        }
+        /* 2. Katman (En arkadaki fotoğraf kenarı) */
+        .album-card::after {
+            top: -7px;
+            left: 14px;
+            right: 14px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-bottom: none;
+            z-index: -1;
         }
         .album-card:hover {
-            box-shadow: 0 4px 12px -2px rgba(0,0,0,0.08);
-            transform: translateY(-1px);
+            box-shadow: 0 8px 20px -3px rgba(0,0,0,0.12);
+            transform: translateY(-2px);
+        }
+        .album-card:hover::before {
+            transform: translateY(-2px);
+            background: #cbd5e1;
+        }
+        .album-card:hover::after {
+            transform: translateY(-3px);
+            background: #e2e8f0;
         }
         .album-card-cover-wrap {
             position: relative;
@@ -2081,6 +2121,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            border-radius: 9px 9px 0 0;
+            border-left: 3px solid var(--color-primary);
         }
         .album-card-cover {
             width: 100%;
@@ -2100,9 +2142,32 @@
             font-size: 11px;
         }
         .album-card-cover-empty .icon {
-            width: 26px;
-            height: 26px;
+            width: 28px;
+            height: 28px;
             color: #64748b;
+        }
+        .album-card-badge-type {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            background: rgba(15, 23, 42, 0.8);
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            letter-spacing: 0.3px;
+            z-index: 2;
+        }
+        .album-card-badge-type .icon {
+            width: 11px;
+            height: 11px;
         }
         .album-card-badge-top {
             position: absolute;
@@ -2117,6 +2182,7 @@
             font-weight: 700;
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
+            z-index: 2;
         }
         .album-badge-active {
             background: rgba(16, 185, 129, 0.9);
@@ -2126,12 +2192,48 @@
             background: rgba(100, 116, 139, 0.85);
             color: #ffffff;
         }
+        .album-cover-media-count {
+            position: absolute;
+            bottom: 6px;
+            right: 6px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            background: rgba(15, 23, 42, 0.8);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 2;
+        }
+        .album-cover-media-count .icon {
+            width: 10px;
+            height: 10px;
+            color: #94a3b8;
+        }
         .album-card-body {
             padding: 10px 12px;
             display: flex;
             flex-direction: column;
             gap: 4px;
             flex: 1;
+            background: #ffffff;
+        }
+        .album-card-title-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+        .album-title-icon {
+            width: 14px;
+            height: 14px;
+            color: var(--color-primary);
+            flex-shrink: 0;
         }
         .album-card-title {
             margin: 0;
@@ -2453,6 +2555,11 @@
         html[data-theme="dark"] .albums-toolbar { background: #0b1a20; border-color: #16323e; }
         html[data-theme="dark"] .albums-info-text { color: #94a3b8; }
         html[data-theme="dark"] .album-card { background: #0b1a20; border-color: #16323e; }
+        html[data-theme="dark"] .album-card::before { background: #152e3c; border-color: #1e3d4d; }
+        html[data-theme="dark"] .album-card::after { background: #0f222d; border-color: #16323e; }
+        html[data-theme="dark"] .album-card:hover::before { background: #1e3d4d; }
+        html[data-theme="dark"] .album-card:hover::after { background: #152e3c; }
+        html[data-theme="dark"] .album-card-body { background: #0b1a20; }
         html[data-theme="dark"] .album-card-title { color: #f1f5f9; }
         html[data-theme="dark"] .album-card-desc { color: #94a3b8; }
         html[data-theme="dark"] .album-pill-mode { background: rgba(8, 145, 178, 0.18); border-color: rgba(8, 145, 178, 0.35); color: #67e8f9; }
@@ -2508,6 +2615,7 @@
         <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"></path></symbol>
         <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
         <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></symbol>
+        <symbol id="icon-album-stack" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h12a2 2 0 0 1 2 2v12"></path><rect x="3" y="6" width="14" height="14" rx="2"></rect><circle cx="7.5" cy="11.5" r="1.5"></circle><path d="m17 17-4-4L5 19"></path></symbol>
     </svg>
     <!-- 1. Giriş (Login) Ekranı -->
     <div id="loginSection" class="login-wrap">
@@ -5452,21 +5560,32 @@
 
                 card.innerHTML = `
                     <div class="album-card-cover-wrap">
+                        <span class="album-card-badge-type">
+                            <svg class="icon"><use href="#icon-album-stack"></use></svg>
+                            <span>Albüm</span>
+                        </span>
                         ${album.coverImage ? `
-                            <img class="album-card-cover" src="${coverSrc}" alt="${escapeHtml(album.name)}" onerror="this.parentElement.innerHTML='<div class=\\'album-card-cover-empty\\'><svg class=\\'icon\\'><use href=\\'#icon-image\\'/></svg><span>Önizleme yok</span></div>'">
+                            <img class="album-card-cover" src="${coverSrc}" alt="${escapeHtml(album.name)}" onerror="this.parentElement.innerHTML='<div class=\\'album-card-cover-empty\\'><svg class=\\'icon\\'><use href=\\'#icon-album-stack\\'/></svg><span>Önizleme yok</span></div>'">
                             ${isVid ? '<span class="album-media-badge-video">▶ Video</span>' : ''}
                         ` : `
                             <div class="album-card-cover-empty">
-                                <svg class="icon"><use href="#icon-folder"></use></svg>
+                                <svg class="icon"><use href="#icon-album-stack"></use></svg>
                                 <span>Henüz medya eklenmedi</span>
                             </div>
                         `}
                         <span class="album-card-badge-top ${album.isActive ? 'album-badge-active' : 'album-badge-inactive'}">
                             ${album.isActive ? '● Yayında' : '○ Kapalı'}
                         </span>
+                        <span class="album-cover-media-count" title="${album.totalMedia || 0} Medya">
+                            <svg class="icon"><use href="#icon-image"></use></svg>
+                            <span>${album.totalMedia || 0}</span>
+                        </span>
                     </div>
                     <div class="album-card-body">
-                        <h3 class="album-card-title">${escapeHtml(album.name)}</h3>
+                        <div class="album-card-title-row">
+                            <svg class="icon album-title-icon"><use href="#icon-album-stack"></use></svg>
+                            <h3 class="album-card-title">${escapeHtml(album.name)}</h3>
+                        </div>
                         <div class="album-card-pills">
                             <span class="album-pill-mode" title="Yayınlama biçimi">
                                 <svg class="icon" style="width: 12px; height: 12px;"><use href="#icon-radio"></use></svg>
