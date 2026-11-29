@@ -2399,63 +2399,80 @@
             border-color: #fca5a5 !important;
         }
 
-        /* Üst Ayarlar Paneli */
+        /* Albüm Detay İki Sütunlu Düzen (Sol: Medya, Sağ: Dikey Ayarlar) */
+        .album-inline-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 350px;
+            gap: 24px;
+            align-items: start;
+            margin-top: 14px;
+        }
+        @media (max-width: 960px) {
+            .album-inline-layout {
+                grid-template-columns: 1fr;
+            }
+            .album-inline-sidebar {
+                position: static !important;
+                order: 2;
+            }
+            .album-inline-main {
+                order: 1;
+            }
+        }
+        .album-inline-main {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .album-inline-sidebar {
+            min-width: 0;
+            position: sticky;
+            top: 20px;
+        }
         .album-inline-settings-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 12px;
-            padding: 18px 20px;
-            margin-bottom: 20px;
+            padding: 20px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-        }
-        .album-inline-settings-row {
-            display: grid;
-            grid-template-columns: minmax(260px, 1fr) auto auto;
-            align-items: end;
-            gap: 20px;
-        }
-        @media (max-width: 900px) {
-            .album-inline-settings-row {
-                grid-template-columns: 1fr;
-                align-items: stretch;
-            }
-        }
-        .album-inline-col-name {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 16px;
         }
-        .album-inline-col-status {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        .album-inline-switch-wrap {
+        .album-sidebar-header {
             display: flex;
             align-items: center;
             gap: 8px;
-            height: 38px;
-        }
-        .album-inline-active-text {
-            font-size: 13px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 14px;
             font-weight: 700;
-            color: #10b981;
+            color: #1e293b;
         }
-        .album-inline-col-mode {
+        .album-sidebar-header .icon {
+            width: 17px;
+            height: 17px;
+            color: var(--color-primary);
+        }
+        .album-setting-group {
             display: flex;
             flex-direction: column;
             gap: 6px;
         }
-        .album-form-label {
+        .album-setting-group .album-form-label {
             font-size: 13px;
             font-weight: 600;
             color: #334155;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
         }
         .album-form-label .required {
             color: var(--color-danger);
         }
         .album-form-input {
-            height: 38px;
+            height: 40px;
             padding: 0 12px;
             border: 1px solid #cbd5e1;
             border-radius: 8px;
@@ -2465,10 +2482,25 @@
             outline: none;
             transition: all 0.15s ease;
             box-sizing: border-box;
+            width: 100%;
         }
         .album-form-input:focus {
             border-color: var(--color-primary);
             box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+        }
+        .album-inline-switch-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+        .album-inline-active-text {
+            font-size: 13px;
+            font-weight: 700;
+            color: #10b981;
         }
         .album-setting-row {
             display: flex;
@@ -2493,8 +2525,7 @@
             margin-top: 1px;
         }
         .album-inline-rotation-box {
-            margin-top: 16px;
-            padding-top: 16px;
+            padding-top: 14px;
             border-top: 1px dashed #cbd5e1;
             display: flex;
             flex-direction: column;
@@ -2661,6 +2692,8 @@
         html[data-theme="dark"] .album-inline-toolbar { background: #0b1a20; border-color: #16323e; }
         html[data-theme="dark"] .album-inline-title { color: #f1f5f9; }
         html[data-theme="dark"] .album-inline-settings-card { background: #0b1a20; border-color: #16323e; }
+        html[data-theme="dark"] .album-sidebar-header { border-bottom-color: #16323e; color: #f1f5f9; }
+        html[data-theme="dark"] .album-inline-switch-box { background: #071318; border-color: #16323e; }
         html[data-theme="dark"] .album-inline-rotation-box { border-top-color: #16323e; }
         html[data-theme="dark"] .album-inline-media-card { background: #0b1a20; border-color: #16323e; }
         html[data-theme="dark"] .album-inline-media-card.is-selected { border-color: var(--color-primary) !important; }
@@ -3242,128 +3275,145 @@
                     </div>
                 </div>
 
-                <!-- Üstte Ayarlar Paneli -->
-                <div class="album-inline-settings-card">
-                    <input type="hidden" id="albumInlineId" value="">
-                    
-                    <div class="album-inline-settings-row">
-                        <!-- Albüm Adı -->
-                        <div class="album-inline-col-name">
-                            <label class="album-form-label" for="albumInlineName">Albüm Adı <span class="required">*</span></label>
-                            <input type="text" id="albumInlineName" class="album-form-input" placeholder="Örn: İş Güvenliği Duyuruları, Ayın Elemanları..." maxlength="100">
-                        </div>
-
-                        <!-- Yayın Durumu (Aktif/Pasif) -->
-                        <div class="album-inline-col-status">
-                            <label class="album-form-label">Yayın Durumu</label>
-                            <div class="album-inline-switch-wrap">
-                                <label class="toggle-switch">
-                                    <input type="checkbox" id="albumInlineIsActive" checked onchange="updateAlbumInlineActiveText()">
-                                    <span class="toggle-slider"></span>
-                                </label>
-                                <span id="albumInlineActiveText" class="album-inline-active-text">● Yayında</span>
-                            </div>
-                        </div>
-
-                        <!-- Yayın Modu -->
-                        <div class="album-inline-col-mode">
-                            <label class="album-form-label">Yayın Modu</label>
-                            <div class="theme-options album-mode-options" role="radiogroup">
-                                <label class="theme-option">
-                                    <input type="radio" name="albumInlineMode" value="all" checked onchange="toggleAlbumInlineModeFields()">
-                                    <span>Tümünü Yayınla</span>
-                                </label>
-                                <label class="theme-option">
-                                    <input type="radio" name="albumInlineMode" value="daily_rotation" onchange="toggleAlbumInlineModeFields()">
-                                    <span>Günlük Rotasyon</span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Günlük Rotasyon Detayları (Sadece daily_rotation modunda açılır) -->
-                    <div id="albumInlineRotationFields" class="album-inline-rotation-box" style="display: none;">
-                        <div class="album-setting-row" style="margin-bottom: 0; padding-bottom: 0;">
-                            <div class="album-setting-info">
-                                <span class="album-setting-name">Günlük Gösterilecek Medya Adedi</span>
-                                <span class="album-setting-desc">Her gün bu albümden ana akışa kaç adet medya eklensin?</span>
-                            </div>
-                            <div class="stepper-capsule">
-                                <button type="button" class="stepper-btn" onclick="adjustAlbumInlineDailyCount(-1)">−</button>
-                                <div class="stepper-display-wrap">
-                                    <span id="albumInlineDailyCountDisplay" class="stepper-display">1 Medya</span>
-                                    <input type="number" id="albumInlineDailyCount" value="1" min="1" max="50" style="display: none;">
+                <!-- İki Sütunlu Ana Gövde (Sol: Medya, Sağ: Dikey Ayarlar) -->
+                <div class="album-inline-layout">
+                    <!-- SOL: Medyalar Alanı -->
+                    <div class="album-inline-main">
+                        <!-- 1. BÖLÜM: Albümdeki Medyalar (Varsayılan Görünüm - Sadece bu albümdeki görseller) -->
+                        <div id="albumContentsSection" class="album-inline-gallery-section">
+                            <div class="gallery-toolbar" style="margin-bottom: 14px;">
+                                <div class="album-inline-gallery-heading">
+                                    <svg class="icon" style="color: var(--color-primary);"><use href="#icon-image"></use></svg>
+                                    <span style="font-weight: 700; color: #1e293b; font-size: 14.5px;">Albümdeki Medyalar</span>
+                                    <span id="albumContentsCountBadge" class="tab-pill" style="font-size: 12px; margin-left: 4px;">0 Medya</span>
                                 </div>
-                                <button type="button" class="stepper-btn" onclick="adjustAlbumInlineDailyCount(1)">+</button>
+                                <div class="gallery-toolbar-actions">
+                                    <button class="btn btn-primary" type="button" onclick="openAlbumMediaPicker()">
+                                        <svg class="icon"><use href="#icon-plus"></use></svg>
+                                        <span>Medya Ekle</span>
+                                    </button>
+                                </div>
                             </div>
+
+                            <!-- Sadece bu albümdeki medyaların listelendiği ızgara -->
+                            <div id="albumCurrentMediaGrid" class="grid album-inline-grid"></div>
                         </div>
 
-                        <div class="album-setting-row" style="flex-direction: column; align-items: flex-start; gap: 6px; border-bottom: none; margin-bottom: 0; padding-bottom: 0;">
-                            <div class="album-setting-info">
-                                <span class="album-setting-name">Rotasyon Sıralama Şekli</span>
-                                <span class="album-setting-desc">Günlük içeriklerin sırayla mı yoksa rastgele mi seçileceğini belirleyin.</span>
+                        <!-- 2. BÖLÜM: Galeriden Medya Ekleme Paneli ("Medya Ekle" tıklanınca açılır) -->
+                        <div id="albumPickerSection" class="album-inline-gallery-section" style="display: none;">
+                            <div class="gallery-toolbar" style="margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+                                <div class="album-inline-gallery-heading">
+                                    <button class="btn btn-secondary btn-sm" type="button" onclick="closeAlbumMediaPicker()" title="Albüme Geri Dön">
+                                        <svg class="icon"><use href="#icon-chevron-left"></use></svg>
+                                        <span>Geri Dön</span>
+                                    </button>
+                                    <div style="display: flex; flex-direction: column; gap: 1px; margin-left: 4px;">
+                                        <span style="font-weight: 700; color: #1e293b; font-size: 14.5px;">Galeriden Medya Seçin</span>
+                                        <span style="font-size: 12px; color: #64748b;">Albüme dahil etmek istediğiniz içerikleri işaretleyin</span>
+                                    </div>
+                                </div>
+                                <div class="gallery-toolbar-actions">
+                                    <button class="btn btn-secondary btn-sm" type="button" onclick="selectAllAlbumInlineMedia(true)">Tümünü Seç</button>
+                                    <button class="btn-back btn-sm" type="button" onclick="selectAllAlbumInlineMedia(false)">Seçimi Temizle</button>
+                                    <button id="btnCompleteAlbumSelection" class="btn btn-primary btn-sm" type="button" onclick="closeAlbumMediaPicker()">
+                                        <svg class="icon"><use href="#icon-check"></use></svg>
+                                        <span id="btnCompleteAlbumSelectionText">Seçimi Tamamla</span>
+                                    </button>
+                                </div>
                             </div>
-                            <div class="theme-options album-order-options" role="radiogroup">
-                                <label class="theme-option">
-                                    <input type="radio" name="albumInlineRotationOrder" value="sequential" checked>
-                                    <span>Sıralı (Ardışık)</span>
-                                </label>
-                                <label class="theme-option">
-                                    <input type="radio" name="albumInlineRotationOrder" value="random">
-                                    <span>Rastgele Seçim</span>
-                                </label>
-                            </div>
+
+                            <!-- Tüm galeri arşivinin listelendiği seçim ızgarası -->
+                            <div id="albumPickerMediaGrid" class="grid album-inline-grid"></div>
                         </div>
                     </div>
 
-                    <div id="albumInlineError" class="reset-modal-error" style="display: none; margin-top: 10px;"></div>
-                </div>
-
-                <!-- 1. BÖLÜM: Albümdeki Medyalar (Varsayılan Görünüm - Sadece bu albümdeki görseller) -->
-                <div id="albumContentsSection" class="album-inline-gallery-section">
-                    <div class="gallery-toolbar" style="margin-bottom: 14px;">
-                        <div class="album-inline-gallery-heading">
-                            <svg class="icon" style="color: var(--color-primary);"><use href="#icon-image"></use></svg>
-                            <span style="font-weight: 700; color: #1e293b; font-size: 14.5px;">Albümdeki Medyalar</span>
-                            <span id="albumContentsCountBadge" class="tab-pill" style="font-size: 12px; margin-left: 4px;">0 Medya</span>
-                        </div>
-                        <div class="gallery-toolbar-actions">
-                            <button class="btn btn-primary" type="button" onclick="openAlbumMediaPicker()">
-                                <svg class="icon"><use href="#icon-plus"></use></svg>
-                                <span>Medya Ekle</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Sadece bu albümdeki medyaların listelendiği ızgara -->
-                    <div id="albumCurrentMediaGrid" class="grid album-inline-grid"></div>
-                </div>
-
-                <!-- 2. BÖLÜM: Galeriden Medya Ekleme Paneli ("Medya Ekle" tıklanınca açılır) -->
-                <div id="albumPickerSection" class="album-inline-gallery-section" style="display: none;">
-                    <div class="gallery-toolbar" style="margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
-                        <div class="album-inline-gallery-heading">
-                            <button class="btn btn-secondary btn-sm" type="button" onclick="closeAlbumMediaPicker()" title="Albüme Geri Dön">
-                                <svg class="icon"><use href="#icon-chevron-left"></use></svg>
-                                <span>Geri Dön</span>
-                            </button>
-                            <div style="display: flex; flex-direction: column; gap: 1px; margin-left: 4px;">
-                                <span style="font-weight: 700; color: #1e293b; font-size: 14.5px;">Galeriden Medya Seçin</span>
-                                <span style="font-size: 12px; color: #64748b;">Albüme dahil etmek istediğiniz içerikleri işaretleyin</span>
+                    <!-- SAĞ: Ayarlar Paneli (Alt alta dikey yerleşim) -->
+                    <aside class="album-inline-sidebar">
+                        <div class="album-inline-settings-card">
+                            <div class="album-sidebar-header">
+                                <svg class="icon"><use href="#icon-settings"></use></svg>
+                                <span>Albüm Ayarları</span>
                             </div>
-                        </div>
-                        <div class="gallery-toolbar-actions">
-                            <button class="btn btn-secondary btn-sm" type="button" onclick="selectAllAlbumInlineMedia(true)">Tümünü Seç</button>
-                            <button class="btn-back btn-sm" type="button" onclick="selectAllAlbumInlineMedia(false)">Seçimi Temizle</button>
-                            <button id="btnCompleteAlbumSelection" class="btn btn-primary btn-sm" type="button" onclick="closeAlbumMediaPicker()">
+
+                            <input type="hidden" id="albumInlineId" value="">
+
+                            <!-- 1. Albüm Adı -->
+                            <div class="album-setting-group">
+                                <label class="album-form-label" for="albumInlineName">Albüm Adı <span class="required">*</span></label>
+                                <input type="text" id="albumInlineName" class="album-form-input" placeholder="Örn: İş Güvenliği Duyuruları..." maxlength="100">
+                            </div>
+
+                            <!-- 2. Yayın Durumu -->
+                            <div class="album-setting-group">
+                                <label class="album-form-label">Yayın Durumu</label>
+                                <div class="album-inline-switch-box">
+                                    <span id="albumInlineActiveText" class="album-inline-active-text">● Yayında</span>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="albumInlineIsActive" checked onchange="updateAlbumInlineActiveText()">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- 3. Yayın Modu -->
+                            <div class="album-setting-group">
+                                <label class="album-form-label">Yayın Modu</label>
+                                <div class="theme-options album-mode-options" role="radiogroup" style="display: flex; flex-direction: column; gap: 8px;">
+                                    <label class="theme-option" style="justify-content: flex-start; padding: 10px 14px;">
+                                        <input type="radio" name="albumInlineMode" value="all" checked onchange="toggleAlbumInlineModeFields()">
+                                        <span>Tümünü Yayınla</span>
+                                    </label>
+                                    <label class="theme-option" style="justify-content: flex-start; padding: 10px 14px;">
+                                        <input type="radio" name="albumInlineMode" value="daily_rotation" onchange="toggleAlbumInlineModeFields()">
+                                        <span>Günlük Rotasyon</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- 4. Günlük Rotasyon Detayları -->
+                            <div id="albumInlineRotationFields" class="album-inline-rotation-box" style="display: none;">
+                                <div class="album-setting-group">
+                                    <div class="album-setting-info" style="margin-bottom: 6px;">
+                                        <span class="album-setting-name">Günlük Gösterilecek Medya</span>
+                                        <span class="album-setting-desc">Ana akışa eklenecek içerik adedi</span>
+                                    </div>
+                                    <div class="stepper-capsule" style="width: 100%; justify-content: space-between;">
+                                        <button type="button" class="stepper-btn" onclick="adjustAlbumInlineDailyCount(-1)">−</button>
+                                        <div class="stepper-display-wrap">
+                                            <span id="albumInlineDailyCountDisplay" class="stepper-display">1 Medya</span>
+                                            <input type="number" id="albumInlineDailyCount" value="1" min="1" max="50" style="display: none;">
+                                        </div>
+                                        <button type="button" class="stepper-btn" onclick="adjustAlbumInlineDailyCount(1)">+</button>
+                                    </div>
+                                </div>
+
+                                <div class="album-setting-group">
+                                    <div class="album-setting-info" style="margin-bottom: 6px;">
+                                        <span class="album-setting-name">Rotasyon Sıralama Şekli</span>
+                                        <span class="album-setting-desc">Günlük içeriklerin seçim kuralı</span>
+                                    </div>
+                                    <div class="theme-options album-order-options" role="radiogroup" style="display: flex; flex-direction: column; gap: 8px;">
+                                        <label class="theme-option" style="justify-content: flex-start; padding: 8px 12px;">
+                                            <input type="radio" name="albumInlineRotationOrder" value="sequential" checked>
+                                            <span>Sıralı (Ardışık)</span>
+                                        </label>
+                                        <label class="theme-option" style="justify-content: flex-start; padding: 8px 12px;">
+                                            <input type="radio" name="albumInlineRotationOrder" value="random">
+                                            <span>Rastgele Seçim</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="albumInlineError" class="reset-modal-error" style="display: none;"></div>
+
+                            <!-- Sağ Panel Alt Kaydet Butonu -->
+                            <button id="btnSaveAlbumSidebar" class="btn btn-primary" type="button" onclick="saveAlbumInline()" style="margin-top: 6px; width: 100%; justify-content: center; height: 42px;">
                                 <svg class="icon"><use href="#icon-check"></use></svg>
-                                <span id="btnCompleteAlbumSelectionText">Seçimi Tamamla</span>
+                                <span>Albümü Kaydet</span>
                             </button>
                         </div>
-                    </div>
-
-                    <!-- Tüm galeri arşivinin listelendiği seçim ızgarası -->
-                    <div id="albumPickerMediaGrid" class="grid album-inline-grid"></div>
+                    </aside>
                 </div>
             </div>
         </div>
@@ -6109,6 +6159,7 @@
             const rotationOrder = orderInput ? orderInput.value : 'sequential';
             const errorEl = document.getElementById('albumInlineError');
             const btnSave = document.getElementById('btnSaveAlbumInline');
+            const btnSaveSidebar = document.getElementById('btnSaveAlbumSidebar');
 
             if (!name) {
                 errorEl.style.display = 'block';
@@ -6118,9 +6169,15 @@
             }
 
             errorEl.style.display = 'none';
-            btnSave.disabled = true;
-            const originalHtml = btnSave.innerHTML;
-            btnSave.innerHTML = '<span class="status-dot"></span> <span>Kaydediliyor...</span>';
+            const originalHtml = btnSave ? btnSave.innerHTML : '';
+            if (btnSave) {
+                btnSave.disabled = true;
+                btnSave.innerHTML = '<span class="status-dot"></span> <span>Kaydediliyor...</span>';
+            }
+            if (btnSaveSidebar) {
+                btnSaveSidebar.disabled = true;
+                btnSaveSidebar.innerHTML = '<span class="status-dot"></span> <span>Kaydediliyor...</span>';
+            }
 
             const payload = {
                 name,
@@ -6159,8 +6216,14 @@
                 errorEl.style.display = 'block';
                 errorEl.innerText = 'Sunucuya bağlanılamadı: ' + err.message;
             } finally {
-                btnSave.disabled = false;
-                btnSave.innerHTML = originalHtml;
+                if (btnSave) {
+                    btnSave.disabled = false;
+                    btnSave.innerHTML = originalHtml;
+                }
+                if (btnSaveSidebar) {
+                    btnSaveSidebar.disabled = false;
+                    btnSaveSidebar.innerHTML = '<svg class="icon"><use href="#icon-check"></use></svg> <span>Albümü Kaydet</span>';
+                }
             }
         }
 
