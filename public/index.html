@@ -2610,6 +2610,13 @@
         }
 
         /* Albümdeki Medyalar Kartı ve Kaldır Butonu */
+        @keyframes btnFadeIn {
+            from { opacity: 0; transform: translateY(-3px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .btn-save-animated {
+            animation: btnFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
         .album-current-media-card {
             position: relative;
             transition: transform 0.15s ease, box-shadow 0.15s ease !important;
@@ -3268,7 +3275,7 @@
                             <svg class="icon"><use href="#icon-trash"></use></svg>
                             <span>Albümü Sil</span>
                         </button>
-                        <button id="btnSaveAlbumInline" class="btn btn-primary" type="button" onclick="saveAlbumInline()">
+                        <button id="btnSaveAlbumInline" class="btn btn-primary" type="button" onclick="saveAlbumInline()" style="display: none;">
                             <svg class="icon"><use href="#icon-check"></use></svg>
                             <span>Albümü Kaydet</span>
                         </button>
@@ -3340,7 +3347,7 @@
                             <!-- 1. Albüm Adı -->
                             <div class="album-setting-group">
                                 <label class="album-form-label" for="albumInlineName">Albüm Adı <span class="required">*</span></label>
-                                <input type="text" id="albumInlineName" class="album-form-input" placeholder="Örn: İş Güvenliği Duyuruları..." maxlength="100">
+                                <input type="text" id="albumInlineName" class="album-form-input" placeholder="Örn: İş Güvenliği Duyuruları..." maxlength="100" oninput="checkAlbumDirtyState()">
                             </div>
 
                             <!-- 2. Yayın Durumu -->
@@ -3349,7 +3356,7 @@
                                 <div class="album-inline-switch-box">
                                     <span id="albumInlineActiveText" class="album-inline-active-text">● Yayında</span>
                                     <label class="toggle-switch">
-                                        <input type="checkbox" id="albumInlineIsActive" checked onchange="updateAlbumInlineActiveText()">
+                                        <input type="checkbox" id="albumInlineIsActive" checked onchange="updateAlbumInlineActiveText(); checkAlbumDirtyState();">
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
@@ -3360,11 +3367,11 @@
                                 <label class="album-form-label">Yayın Modu</label>
                                 <div class="theme-options album-mode-options" role="radiogroup" style="display: flex; flex-direction: column; gap: 8px;">
                                     <label class="theme-option" style="justify-content: flex-start; padding: 10px 14px;">
-                                        <input type="radio" name="albumInlineMode" value="all" checked onchange="toggleAlbumInlineModeFields()">
+                                        <input type="radio" name="albumInlineMode" value="all" checked onchange="toggleAlbumInlineModeFields(); checkAlbumDirtyState();">
                                         <span>Tümünü Yayınla</span>
                                     </label>
                                     <label class="theme-option" style="justify-content: flex-start; padding: 10px 14px;">
-                                        <input type="radio" name="albumInlineMode" value="daily_rotation" onchange="toggleAlbumInlineModeFields()">
+                                        <input type="radio" name="albumInlineMode" value="daily_rotation" onchange="toggleAlbumInlineModeFields(); checkAlbumDirtyState();">
                                         <span>Günlük Rotasyon</span>
                                     </label>
                                 </div>
@@ -3394,11 +3401,11 @@
                                     </div>
                                     <div class="theme-options album-order-options" role="radiogroup" style="display: flex; flex-direction: column; gap: 8px;">
                                         <label class="theme-option" style="justify-content: flex-start; padding: 8px 12px;">
-                                            <input type="radio" name="albumInlineRotationOrder" value="sequential" checked>
+                                            <input type="radio" name="albumInlineRotationOrder" value="sequential" checked onchange="checkAlbumDirtyState();">
                                             <span>Sıralı (Ardışık)</span>
                                         </label>
                                         <label class="theme-option" style="justify-content: flex-start; padding: 8px 12px;">
-                                            <input type="radio" name="albumInlineRotationOrder" value="random">
+                                            <input type="radio" name="albumInlineRotationOrder" value="random" onchange="checkAlbumDirtyState();">
                                             <span>Rastgele Seçim</span>
                                         </label>
                                     </div>
@@ -3408,7 +3415,7 @@
                             <div id="albumInlineError" class="reset-modal-error" style="display: none;"></div>
 
                             <!-- Sağ Panel Alt Kaydet Butonu -->
-                            <button id="btnSaveAlbumSidebar" class="btn btn-primary" type="button" onclick="saveAlbumInline()" style="margin-top: 6px; width: 100%; justify-content: center; height: 42px;">
+                            <button id="btnSaveAlbumSidebar" class="btn btn-primary" type="button" onclick="saveAlbumInline()" style="display: none; margin-top: 6px; width: 100%; justify-content: center; height: 42px;">
                                 <svg class="icon"><use href="#icon-check"></use></svg>
                                 <span>Albümü Kaydet</span>
                             </button>
@@ -5810,6 +5817,47 @@
 
         let currentInlineAlbumMedia = new Set();
         let currentEditingAlbumId = null;
+        let albumInitialSnapshot = null;
+
+        function takeAlbumSnapshot() {
+            const name = (document.getElementById('albumInlineName')?.value || '').trim();
+            const isActive = Boolean(document.getElementById('albumInlineIsActive')?.checked);
+            const modeInput = document.querySelector('input[name="albumInlineMode"]:checked');
+            const mode = modeInput ? modeInput.value : 'all';
+            const dailyCount = parseInt(document.getElementById('albumInlineDailyCount')?.value, 10) || 1;
+            const orderInput = document.querySelector('input[name="albumInlineRotationOrder"]:checked');
+            const rotationOrder = orderInput ? orderInput.value : 'sequential';
+            const mediaFiles = Array.from(currentInlineAlbumMedia).sort().join('|');
+
+            return JSON.stringify({
+                name,
+                isActive,
+                mode,
+                dailyCount,
+                rotationOrder,
+                mediaFiles
+            });
+        }
+
+        function setAlbumSaveButtonsVisibility(show) {
+            const btnTop = document.getElementById('btnSaveAlbumInline');
+            const btnSide = document.getElementById('btnSaveAlbumSidebar');
+            if (btnTop) {
+                btnTop.style.display = show ? 'inline-flex' : 'none';
+                if (show) btnTop.classList.add('btn-save-animated');
+            }
+            if (btnSide) {
+                btnSide.style.display = show ? 'flex' : 'none';
+                if (show) btnSide.classList.add('btn-save-animated');
+            }
+        }
+
+        function checkAlbumDirtyState() {
+            if (!albumInitialSnapshot) return;
+            const current = takeAlbumSnapshot();
+            const hasChanges = current !== albumInitialSnapshot;
+            setAlbumSaveButtonsVisibility(hasChanges);
+        }
 
         function openAlbumInlineEditor(albumId) {
             currentEditingAlbumId = albumId;
@@ -5855,6 +5903,9 @@
             document.getElementById('albumsListView').style.display = 'none';
             document.getElementById('albumDetailView').style.display = 'block';
 
+            albumInitialSnapshot = takeAlbumSnapshot();
+            setAlbumSaveButtonsVisibility(false);
+
             const tabEl = document.getElementById('galleryAlbumsTab');
             if (tabEl) {
                 tabEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -5865,6 +5916,8 @@
             document.getElementById('albumDetailView').style.display = 'none';
             document.getElementById('albumsListView').style.display = 'block';
             currentEditingAlbumId = null;
+            albumInitialSnapshot = null;
+            setAlbumSaveButtonsVisibility(false);
             loadAlbumsList();
         }
 
@@ -5883,6 +5936,7 @@
             val = Math.max(1, Math.min(50, val + delta));
             input.value = val;
             if (display) display.innerText = `${val} Medya`;
+            checkAlbumDirtyState();
         }
 
         function updateAlbumInlineActiveText() {
@@ -5996,6 +6050,7 @@
             renderAlbumCurrentMediaGrid();
             syncPickerCardState(fileName);
             updateAlbumInlineSelectedBadge();
+            checkAlbumDirtyState();
         }
 
         function syncPickerCardState(fileName) {
@@ -6123,6 +6178,7 @@
                 syncPickerCardState(fileName);
             }
             updateAlbumInlineSelectedBadge();
+            checkAlbumDirtyState();
         }
 
         function selectAllAlbumInlineMedia(selectAll) {
@@ -6146,6 +6202,7 @@
                 });
             }
             updateAlbumInlineSelectedBadge();
+            checkAlbumDirtyState();
         }
 
         async function saveAlbumInline() {
