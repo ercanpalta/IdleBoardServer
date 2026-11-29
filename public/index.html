@@ -2578,6 +2578,69 @@
             z-index: 2;
         }
 
+        /* Albümdeki Medyalar Kartı ve Kaldır Butonu */
+        .album-current-media-card {
+            position: relative;
+            transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+        }
+        .album-current-media-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+        }
+        .album-media-remove-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 26px;
+            height: 26px;
+            border-radius: 6px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            color: #fca5a5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            z-index: 3;
+            padding: 0;
+        }
+        .album-media-remove-btn:hover {
+            background: #ef4444;
+            color: #ffffff;
+            border-color: #ef4444;
+            transform: scale(1.1);
+        }
+        .album-media-remove-btn .icon {
+            width: 14px;
+            height: 14px;
+            stroke-width: 2.5;
+        }
+        .album-empty-contents-card {
+            grid-column: 1 / -1;
+            padding: 48px 24px;
+            background: #f8fafc;
+            border: 1.5px dashed #cbd5e1;
+            border-radius: 12px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .album-empty-contents-card h3 {
+            font-size: 16px;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 10px 0 4px 0;
+        }
+        .album-empty-contents-card p {
+            font-size: 13.5px;
+            color: #64748b;
+            margin: 0 0 18px 0;
+            max-width: 440px;
+        }
+
         /* Koyu Tema Uyumu (Albüm) */
         html[data-theme="dark"] .gallery-tab-item { background: #0b1a20; border-color: #16323e; color: #94a3b8; }
         html[data-theme="dark"] .gallery-tab-item:hover { background: #16323e; color: #f1f5f9; }
@@ -2601,6 +2664,12 @@
         html[data-theme="dark"] .album-inline-rotation-box { border-top-color: #16323e; }
         html[data-theme="dark"] .album-inline-media-card { background: #0b1a20; border-color: #16323e; }
         html[data-theme="dark"] .album-inline-media-card.is-selected { border-color: var(--color-primary) !important; }
+        html[data-theme="dark"] .album-current-media-card { background: #0b1a20; border-color: #16323e; }
+        html[data-theme="dark"] .album-media-remove-btn { background: rgba(0, 0, 0, 0.75); border-color: rgba(255, 255, 255, 0.2); color: #f87171; }
+        html[data-theme="dark"] .album-media-remove-btn:hover { background: #dc2626; color: #ffffff; border-color: #dc2626; }
+        html[data-theme="dark"] .album-empty-contents-card { background: #071318; border-color: #1e3d4d; }
+        html[data-theme="dark"] .album-empty-contents-card h3 { color: #f1f5f9; }
+        html[data-theme="dark"] .album-empty-contents-card p { color: #94a3b8; }
         html[data-theme="dark"] .btn-danger-soft { background: #2a1215 !important; color: #f87171 !important; border-color: #451a1d !important; }
         html[data-theme="dark"] .btn-danger-soft:hover { background: #3b181c !important; color: #fca5a5 !important; }
         html[data-theme="dark"] .album-inline-gallery-heading span { color: #f1f5f9 !important; }
@@ -2648,6 +2717,7 @@
         <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></symbol>
         <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"></path></symbol>
         <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+        <symbol id="icon-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></symbol>
         <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></symbol>
         <symbol id="icon-album-stack" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h12a2 2 0 0 1 2 2v12"></path><rect x="3" y="6" width="14" height="14" rx="2"></rect><circle cx="7.5" cy="11.5" r="1.5"></circle><path d="m17 17-4-4L5 19"></path></symbol>
     </svg>
@@ -3157,7 +3227,7 @@
                         </button>
                         <div class="album-inline-heading-wrap">
                             <h2 id="albumInlineTitle" class="album-inline-title">Albümü Düzenle</h2>
-                            <span id="albumInlineMediaCountBadge" class="tab-pill">0 / 0 Medya Seçili</span>
+                            <span id="albumInlineMediaCountBadge" class="tab-pill">0 Medya</span>
                         </div>
                     </div>
                     <div class="album-inline-actions">
@@ -3249,22 +3319,51 @@
                     <div id="albumInlineError" class="reset-modal-error" style="display: none; margin-top: 10px;"></div>
                 </div>
 
-                <!-- Altta Galeri Düzlemi (Medyalar Bölümü) -->
-                <div class="album-inline-gallery-section">
+                <!-- 1. BÖLÜM: Albümdeki Medyalar (Varsayılan Görünüm - Sadece bu albümdeki görseller) -->
+                <div id="albumContentsSection" class="album-inline-gallery-section">
                     <div class="gallery-toolbar" style="margin-bottom: 14px;">
                         <div class="album-inline-gallery-heading">
                             <svg class="icon" style="color: var(--color-primary);"><use href="#icon-image"></use></svg>
-                            <span style="font-weight: 700; color: #1e293b; font-size: 14px;">Albüme Dahil Edilecek Medyalar</span>
-                            <span style="font-size: 12.5px; color: #64748b; font-weight: normal;">(Görsellere tıklayarak albüme ekleyip çıkarabilirsiniz)</span>
+                            <span style="font-weight: 700; color: #1e293b; font-size: 14.5px;">Albümdeki Medyalar</span>
+                            <span id="albumContentsCountBadge" class="tab-pill" style="font-size: 12px; margin-left: 4px;">0 Medya</span>
                         </div>
                         <div class="gallery-toolbar-actions">
-                            <button class="btn btn-secondary" type="button" onclick="selectAllAlbumInlineMedia(true)">Tümünü Seç</button>
-                            <button class="btn-back" type="button" onclick="selectAllAlbumInlineMedia(false)">Seçimi Temizle</button>
+                            <button class="btn btn-primary" type="button" onclick="openAlbumMediaPicker()">
+                                <svg class="icon"><use href="#icon-plus"></use></svg>
+                                <span>Medya Ekle</span>
+                            </button>
                         </div>
                     </div>
 
-                    <!-- Tıpkı ana galeri gibi tam sayfa genişliğinde ızgara -->
-                    <div id="albumInlineMediaGrid" class="grid album-inline-grid"></div>
+                    <!-- Sadece bu albümdeki medyaların listelendiği ızgara -->
+                    <div id="albumCurrentMediaGrid" class="grid album-inline-grid"></div>
+                </div>
+
+                <!-- 2. BÖLÜM: Galeriden Medya Ekleme Paneli ("Medya Ekle" tıklanınca açılır) -->
+                <div id="albumPickerSection" class="album-inline-gallery-section" style="display: none;">
+                    <div class="gallery-toolbar" style="margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+                        <div class="album-inline-gallery-heading">
+                            <button class="btn btn-secondary btn-sm" type="button" onclick="closeAlbumMediaPicker()" title="Albüme Geri Dön">
+                                <svg class="icon"><use href="#icon-chevron-left"></use></svg>
+                                <span>Geri Dön</span>
+                            </button>
+                            <div style="display: flex; flex-direction: column; gap: 1px; margin-left: 4px;">
+                                <span style="font-weight: 700; color: #1e293b; font-size: 14.5px;">Galeriden Medya Seçin</span>
+                                <span style="font-size: 12px; color: #64748b;">Albüme dahil etmek istediğiniz içerikleri işaretleyin</span>
+                            </div>
+                        </div>
+                        <div class="gallery-toolbar-actions">
+                            <button class="btn btn-secondary btn-sm" type="button" onclick="selectAllAlbumInlineMedia(true)">Tümünü Seç</button>
+                            <button class="btn-back btn-sm" type="button" onclick="selectAllAlbumInlineMedia(false)">Seçimi Temizle</button>
+                            <button id="btnCompleteAlbumSelection" class="btn btn-primary btn-sm" type="button" onclick="closeAlbumMediaPicker()">
+                                <svg class="icon"><use href="#icon-check"></use></svg>
+                                <span id="btnCompleteAlbumSelectionText">Seçimi Tamamla</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Tüm galeri arşivinin listelendiği seçim ızgarası -->
+                    <div id="albumPickerMediaGrid" class="grid album-inline-grid"></div>
                 </div>
             </div>
         </div>
@@ -5695,7 +5794,13 @@
 
             currentInlineAlbumMedia = new Set(isEdit && album && Array.isArray(album.mediaFiles) ? album.mediaFiles : []);
 
-            renderAlbumInlineMediaGrid();
+            // Varsayılan olarak Albümdeki Medyalar bölümünü aç, Picker bölümünü gizle
+            const contentsSection = document.getElementById('albumContentsSection');
+            const pickerSection = document.getElementById('albumPickerSection');
+            if (contentsSection) contentsSection.style.display = 'block';
+            if (pickerSection) pickerSection.style.display = 'none';
+
+            renderAlbumCurrentMediaGrid();
 
             document.getElementById('albumsListView').style.display = 'none';
             document.getElementById('albumDetailView').style.display = 'block';
@@ -5740,17 +5845,158 @@
         }
 
         function updateAlbumInlineSelectedBadge() {
+            const count = currentInlineAlbumMedia.size;
             const badge = document.getElementById('albumInlineMediaCountBadge');
             if (badge) {
-                const total = Array.isArray(galleryImages) ? galleryImages.length : 0;
-                badge.innerText = `${currentInlineAlbumMedia.size} / ${total} Medya Seçili`;
+                badge.innerText = `${count} Medya`;
+            }
+            const contentsBadge = document.getElementById('albumContentsCountBadge');
+            if (contentsBadge) {
+                contentsBadge.innerText = `${count} Medya`;
+            }
+            updateAlbumPickerButtonText();
+        }
+
+        function updateAlbumPickerButtonText() {
+            const textEl = document.getElementById('btnCompleteAlbumSelectionText');
+            if (textEl) {
+                const count = currentInlineAlbumMedia.size;
+                textEl.innerText = count > 0 ? `Seçimi Tamamla (${count} Medya)` : 'Seçimi Tamamla';
             }
         }
 
-        function renderAlbumInlineMediaGrid() {
-            const grid = document.getElementById('albumInlineMediaGrid');
+        function renderAlbumCurrentMediaGrid() {
+            const grid = document.getElementById('albumCurrentMediaGrid');
             if (!grid) return;
             updateAlbumInlineSelectedBadge();
+
+            grid.innerHTML = '';
+
+            if (currentInlineAlbumMedia.size === 0) {
+                grid.innerHTML = `
+                    <div class="album-empty-contents-card">
+                        <span class="empty-state-icon" style="background: rgba(8, 145, 178, 0.1); color: var(--color-primary); width: 56px; height: 56px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin: 0 auto 12px auto;">
+                            <svg class="icon" style="width: 28px; height: 28px;"><use href="#icon-image"></use></svg>
+                        </span>
+                        <h3>Bu albümde henüz medya bulunmuyor</h3>
+                        <p>Galerinizdeki fotoğraf ve videoları bu albüme eklemek için 'Medya Ekle' butonuna tıklayın.</p>
+                        <button class="btn btn-primary" type="button" onclick="openAlbumMediaPicker()">
+                            <svg class="icon"><use href="#icon-plus"></use></svg>
+                            <span>Medya Ekle</span>
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const fragment = document.createDocumentFragment();
+            currentInlineAlbumMedia.forEach(fileName => {
+                const card = document.createElement('div');
+                card.className = 'card gallery-card album-current-media-card';
+                card.dataset.filename = fileName;
+
+                const isVid = isVideoExtension(fileName);
+                const thumbSrc = `/thumbnails/${encodeURIComponent(fileName)}`;
+
+                let durStr = '';
+                if (isVid) {
+                    const meta = (window.galleryMetadata && window.galleryMetadata[fileName]) || {};
+                    const durSec = meta.duration ? Math.round(meta.duration) : null;
+                    durStr = durSec ? `${Math.floor(durSec / 60)}:${(durSec % 60).toString().padStart(2, '0')}` : 'MP4';
+                }
+
+                card.innerHTML = `
+                    <div style="position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #0f172a;">
+                        <img src="${thumbSrc}" alt="${escapeHtml(fileName)}" loading="lazy" decoding="async" style="width: 100%; height: 100%; object-fit: cover;">
+                        ${isVid ? `<span class="album-media-badge-video">▶ ${durStr}</span>` : ''}
+                        <button class="album-media-remove-btn" type="button" title="Albümden Kaldır">
+                            <svg class="icon"><use href="#icon-x"></use></svg>
+                        </button>
+                    </div>
+                    <div class="card-body" style="padding: 10px 12px;">
+                        <div class="file-name" title="${escapeHtml(fileName)}">${escapeHtml(fileName)}</div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
+                            <span style="font-size: 11.5px; color: #10b981; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                                <svg class="icon" style="width: 12px; height: 12px;"><use href="#icon-check"></use></svg> Albümde
+                            </span>
+                            <button class="btn btn-sm btn-back btn-danger-soft album-card-remove-btn" type="button" style="font-size: 11.5px; padding: 2px 8px; border-radius: 6px;" title="Albümden Çıkar">
+                                <svg class="icon" style="width: 12px; height: 12px;"><use href="#icon-trash"></use></svg>
+                                <span>Kaldır</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                const removeBtns = card.querySelectorAll('.album-media-remove-btn, .album-card-remove-btn');
+                removeBtns.forEach(btn => {
+                    btn.onclick = (e) => {
+                        e.stopPropagation();
+                        removeMediaFromAlbum(fileName);
+                    };
+                });
+
+                fragment.appendChild(card);
+            });
+
+            grid.appendChild(fragment);
+        }
+
+        function removeMediaFromAlbum(fileName) {
+            currentInlineAlbumMedia.delete(fileName);
+            renderAlbumCurrentMediaGrid();
+            syncPickerCardState(fileName);
+            updateAlbumInlineSelectedBadge();
+        }
+
+        function syncPickerCardState(fileName) {
+            const grid = document.getElementById('albumPickerMediaGrid');
+            if (!grid) return;
+            const cards = grid.querySelectorAll('.album-inline-media-card');
+            for (const card of cards) {
+                if (card.dataset.filename === fileName) {
+                    const isSelected = currentInlineAlbumMedia.has(fileName);
+                    card.classList.toggle('is-selected', isSelected);
+                    const statusText = card.querySelector('.album-media-select-status');
+                    if (statusText) {
+                        statusText.innerText = isSelected ? '✓ Seçili' : 'Seçilmedi';
+                        statusText.classList.toggle('is-active', isSelected);
+                    }
+                    break;
+                }
+            }
+        }
+
+        async function openAlbumMediaPicker() {
+            if (!Array.isArray(galleryImages) || galleryImages.length === 0) {
+                if (typeof loadGallery === 'function') {
+                    await loadGallery(true);
+                }
+            }
+            const contentsSection = document.getElementById('albumContentsSection');
+            const pickerSection = document.getElementById('albumPickerSection');
+            if (contentsSection) contentsSection.style.display = 'none';
+            if (pickerSection) pickerSection.style.display = 'block';
+
+            renderAlbumPickerMediaGrid();
+            updateAlbumPickerButtonText();
+
+            pickerSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function closeAlbumMediaPicker() {
+            const contentsSection = document.getElementById('albumContentsSection');
+            const pickerSection = document.getElementById('albumPickerSection');
+            if (pickerSection) pickerSection.style.display = 'none';
+            if (contentsSection) contentsSection.style.display = 'block';
+
+            renderAlbumCurrentMediaGrid();
+
+            contentsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function renderAlbumPickerMediaGrid() {
+            const grid = document.getElementById('albumPickerMediaGrid');
+            if (!grid) return;
 
             if (!Array.isArray(galleryImages) || galleryImages.length === 0) {
                 grid.innerHTML = `
@@ -5760,24 +6006,6 @@
                         <p>Albüme eklemek için önce 'Tüm Medya' sekmesinden görseller yükleyebilirsiniz.</p>
                     </div>
                 `;
-                grid.dataset.renderedKey = '';
-                return;
-            }
-
-            const currentKey = galleryImages.join('|');
-            if (grid.dataset.renderedKey === currentKey) {
-                // Sadece seçim sınıflarını ve yazılarını güncelle
-                const cards = grid.querySelectorAll('.album-inline-media-card');
-                cards.forEach(card => {
-                    const fileName = card.dataset.filename;
-                    const isSelected = currentInlineAlbumMedia.has(fileName);
-                    card.classList.toggle('is-selected', isSelected);
-                    const statusText = card.querySelector('.album-media-select-status');
-                    if (statusText) {
-                        statusText.innerText = isSelected ? '✓ Seçili' : 'Seçilmedi';
-                        statusText.classList.toggle('is-active', isSelected);
-                    }
-                });
                 return;
             }
 
@@ -5817,7 +6045,7 @@
                         <div class="file-name" title="${escapeHtml(fileName)}">${escapeHtml(fileName)}</div>
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
                             <span class="album-media-select-status ${isSelected ? 'is-active' : ''}">${isSelected ? '✓ Seçili' : 'Seçilmedi'}</span>
-                            <span class="album-click-hint" style="font-size: 11px; color: #94a3b8;">Tıkla & Değiştir</span>
+                            <span class="album-click-hint" style="font-size: 11px; color: #94a3b8;">Tıkla & Seç</span>
                         </div>
                     </div>
                 `;
@@ -5825,7 +6053,6 @@
             });
 
             grid.appendChild(fragment);
-            grid.dataset.renderedKey = currentKey;
         }
 
         function toggleAlbumInlineMediaSelection(fileName, cardEl) {
@@ -5843,26 +6070,18 @@
                     statusText.classList.toggle('is-active', isSelected);
                 }
             } else {
-                const card = document.querySelector(`#albumInlineMediaGrid .album-inline-media-card[data-filename="${CSS.escape(fileName)}"]`);
-                if (card) {
-                    card.classList.toggle('is-selected', isSelected);
-                    const statusText = card.querySelector('.album-media-select-status');
-                    if (statusText) {
-                        statusText.innerText = isSelected ? '✓ Seçili' : 'Seçilmedi';
-                        statusText.classList.toggle('is-active', isSelected);
-                    }
-                }
+                syncPickerCardState(fileName);
             }
             updateAlbumInlineSelectedBadge();
         }
 
         function selectAllAlbumInlineMedia(selectAll) {
             if (selectAll) {
-                currentInlineAlbumMedia = new Set(galleryImages);
+                galleryImages.forEach(img => currentInlineAlbumMedia.add(img));
             } else {
                 currentInlineAlbumMedia.clear();
             }
-            const grid = document.getElementById('albumInlineMediaGrid');
+            const grid = document.getElementById('albumPickerMediaGrid');
             if (grid) {
                 const cards = grid.querySelectorAll('.album-inline-media-card');
                 cards.forEach(card => {
