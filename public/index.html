@@ -3365,12 +3365,12 @@
                             <!-- 3. Yayın Modu -->
                             <div class="album-setting-group">
                                 <label class="album-form-label">Yayın Modu</label>
-                                <div class="theme-options album-mode-options" role="radiogroup" style="display: flex; flex-direction: column; gap: 8px;">
-                                    <label class="theme-option" style="justify-content: flex-start; padding: 10px 14px;">
+                                <div class="theme-options album-mode-options" role="radiogroup" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                                    <label class="theme-option" style="justify-content: center; padding: 9px 8px; text-align: center; font-size: 13px;">
                                         <input type="radio" name="albumInlineMode" value="all" checked onchange="toggleAlbumInlineModeFields(); checkAlbumDirtyState();">
                                         <span>Tümünü Yayınla</span>
                                     </label>
-                                    <label class="theme-option" style="justify-content: flex-start; padding: 10px 14px;">
+                                    <label class="theme-option" style="justify-content: center; padding: 9px 8px; text-align: center; font-size: 13px;">
                                         <input type="radio" name="albumInlineMode" value="daily_rotation" onchange="toggleAlbumInlineModeFields(); checkAlbumDirtyState();">
                                         <span>Günlük Rotasyon</span>
                                     </label>
@@ -3381,7 +3381,7 @@
                             <div id="albumInlineRotationFields" class="album-inline-rotation-box" style="display: none;">
                                 <div class="album-setting-group">
                                     <div class="album-setting-info" style="margin-bottom: 6px;">
-                                        <span class="album-setting-name">Günlük Gösterilecek Medya</span>
+                                        <span class="album-setting-name">Günlük Medya Adedi</span>
                                         <span class="album-setting-desc">Ana akışa eklenecek içerik adedi</span>
                                     </div>
                                     <div class="stepper-capsule" style="width: 100%; justify-content: space-between;">
@@ -3396,15 +3396,15 @@
 
                                 <div class="album-setting-group">
                                     <div class="album-setting-info" style="margin-bottom: 6px;">
-                                        <span class="album-setting-name">Rotasyon Sıralama Şekli</span>
+                                        <span class="album-setting-name">Rotasyon Şekli</span>
                                         <span class="album-setting-desc">Günlük içeriklerin seçim kuralı</span>
                                     </div>
-                                    <div class="theme-options album-order-options" role="radiogroup" style="display: flex; flex-direction: column; gap: 8px;">
-                                        <label class="theme-option" style="justify-content: flex-start; padding: 8px 12px;">
+                                    <div class="theme-options album-order-options" role="radiogroup" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                                        <label class="theme-option" style="justify-content: center; padding: 9px 8px; text-align: center; font-size: 13px;">
                                             <input type="radio" name="albumInlineRotationOrder" value="sequential" checked onchange="checkAlbumDirtyState();">
                                             <span>Sıralı (Ardışık)</span>
                                         </label>
-                                        <label class="theme-option" style="justify-content: flex-start; padding: 8px 12px;">
+                                        <label class="theme-option" style="justify-content: center; padding: 9px 8px; text-align: center; font-size: 13px;">
                                             <input type="radio" name="albumInlineRotationOrder" value="random" onchange="checkAlbumDirtyState();">
                                             <span>Rastgele Seçim</span>
                                         </label>
@@ -3413,12 +3413,6 @@
                             </div>
 
                             <div id="albumInlineError" class="reset-modal-error" style="display: none;"></div>
-
-                            <!-- Sağ Panel Alt Kaydet Butonu -->
-                            <button id="btnSaveAlbumSidebar" class="btn btn-primary" type="button" onclick="saveAlbumInline()" style="display: none; margin-top: 6px; width: 100%; justify-content: center; height: 42px;">
-                                <svg class="icon"><use href="#icon-check"></use></svg>
-                                <span>Albümü Kaydet</span>
-                            </button>
                         </div>
                     </aside>
                 </div>
@@ -5841,14 +5835,9 @@
 
         function setAlbumSaveButtonsVisibility(show) {
             const btnTop = document.getElementById('btnSaveAlbumInline');
-            const btnSide = document.getElementById('btnSaveAlbumSidebar');
             if (btnTop) {
                 btnTop.style.display = show ? 'inline-flex' : 'none';
                 if (show) btnTop.classList.add('btn-save-animated');
-            }
-            if (btnSide) {
-                btnSide.style.display = show ? 'flex' : 'none';
-                if (show) btnSide.classList.add('btn-save-animated');
             }
         }
 
@@ -6216,7 +6205,6 @@
             const rotationOrder = orderInput ? orderInput.value : 'sequential';
             const errorEl = document.getElementById('albumInlineError');
             const btnSave = document.getElementById('btnSaveAlbumInline');
-            const btnSaveSidebar = document.getElementById('btnSaveAlbumSidebar');
 
             if (!name) {
                 errorEl.style.display = 'block';
@@ -6230,10 +6218,6 @@
             if (btnSave) {
                 btnSave.disabled = true;
                 btnSave.innerHTML = '<span class="status-dot"></span> <span>Kaydediliyor...</span>';
-            }
-            if (btnSaveSidebar) {
-                btnSaveSidebar.disabled = true;
-                btnSaveSidebar.innerHTML = '<span class="status-dot"></span> <span>Kaydediliyor...</span>';
             }
 
             const payload = {
@@ -6276,10 +6260,6 @@
                 if (btnSave) {
                     btnSave.disabled = false;
                     btnSave.innerHTML = originalHtml;
-                }
-                if (btnSaveSidebar) {
-                    btnSaveSidebar.disabled = false;
-                    btnSaveSidebar.innerHTML = '<svg class="icon"><use href="#icon-check"></use></svg> <span>Albümü Kaydet</span>';
                 }
             }
         }
