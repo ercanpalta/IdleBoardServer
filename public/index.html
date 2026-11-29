@@ -3376,7 +3376,7 @@
                                 <div class="album-inline-switch-box">
                                     <span id="albumInlineRotationToggleText" class="album-inline-active-text" style="color: #64748b;">○ Kapalı</span>
                                     <label class="toggle-switch">
-                                        <input type="checkbox" id="albumInlineDailyRotationToggle" onchange="toggleAlbumInlineRotationSwitch(); checkAlbumDirtyState();">
+                                        <input type="checkbox" id="albumInlineDailyRotationToggle" onchange="handleAlbumInlineRotationToggleChange()">
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
@@ -5944,6 +5944,71 @@
                 fields.style.display = isChecked ? 'flex' : 'none';
             }
             renderAlbumCurrentMediaGrid();
+        }
+
+        async function handleAlbumInlineRotationToggleChange() {
+            const toggle = document.getElementById('albumInlineDailyRotationToggle');
+            if (!toggle) return;
+
+            if (toggle.checked) {
+                const hasSelections = currentAlbumWorkingSelection.size > 0 ||
+                    Array.from(currentInlineAlbumMedia).some(fn => savedSelection && savedSelection.has(fn));
+
+                if (hasSelections) {
+                    const proceed = confirm('Günlük rotasyon modunu açtığınızda albümdeki mevcut yayın seçimleriniz sıfırlanacaktır. Devam etmek istiyor musunuz?');
+                    if (!proceed) {
+                        toggle.checked = false;
+                        return;
+                    }
+
+                    currentAlbumWorkingSelection.clear();
+                    if (savedSelection) {
+                        let changed = false;
+                        for (const fn of currentInlineAlbumMedia) {
+                            if (savedSelection.has(fn)) {
+                                savedSelection.delete(fn);
+                                changed = true;
+                            }
+                        }
+                        if (changed) {
+                            try {
+                                const res = await fetch('/api/gallery/selection', {
+                                    method: 'PUT',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        ...getAuthHeaders()
+                                    },
+                                    body: JSON.stringify({ selectedImages: Array.from(savedSelection) })
+                                });
+                                if (res.ok) {
+                                    const data = await res.json();
+                                    if (data && data.success && Array.isArray(data.selectedImages)) {
+                                        savedSelection = new Set(data.selectedImages);
+                                    }
+                                }
+                            } catch (err) {
+                                console.error('Yayın seçimi sıfırlama kaydedilemedi:', err);
+                            }
+                        }
+                    }
+
+                    const galleryCards = document.querySelectorAll('#imageGrid .gallery-card');
+                    for (const gc of galleryCards) {
+                        const fn = gc.dataset.filename;
+                        if (currentInlineAlbumMedia.has(fn)) {
+                            setGalleryImageVisibility(gc, false);
+                        }
+                    }
+                    if (typeof updateGallerySelectionStatus === 'function') {
+                        updateGallerySelectionStatus();
+                    }
+                }
+            } else {
+                currentAlbumWorkingSelection.clear();
+            }
+
+            toggleAlbumInlineRotationSwitch();
+            checkAlbumDirtyState();
         }
 
         function adjustAlbumInlineDailyCount(delta) {
