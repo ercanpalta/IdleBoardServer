@@ -95,6 +95,7 @@ test('Album REST API: Tam CRUD döngüsü ve aktif/pasif durum geçişleri', asy
         'x-admin-token': token
     };
 
+    const initialAlbumsBackup = [...albumService.loadAlbums()];
     let createdAlbumId = null;
 
     t.after(() => {
@@ -102,6 +103,7 @@ test('Album REST API: Tam CRUD döngüsü ve aktif/pasif durum geçişleri', asy
         if (createdAlbumId) {
             try { albumService.deleteAlbum(createdAlbumId); } catch (e) {}
         }
+        albumService.saveAlbums(initialAlbumsBackup);
         if (state.slideshowTimer) {
             clearTimeout(state.slideshowTimer);
             state.slideshowTimer = null;
