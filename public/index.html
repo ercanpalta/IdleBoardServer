@@ -3567,11 +3567,6 @@
                     <input type="text" id="albumModalName" class="album-form-input" placeholder="Örn: İş Güvenliği Duyuruları, Ayın Elemanları..." maxlength="100">
                 </div>
 
-                <div class="album-form-group">
-                    <label class="album-form-label" for="albumModalDesc">Açıklama (İsteğe Bağlı)</label>
-                    <input type="text" id="albumModalDesc" class="album-form-input" placeholder="Kısa açıklama veya not..." maxlength="500">
-                </div>
-
                 <!-- Yayın Durumu ve Mod Ayarları -->
                 <div class="album-settings-card">
                     <div class="album-settings-header">
@@ -5472,7 +5467,6 @@
                     </div>
                     <div class="album-card-body">
                         <h3 class="album-card-title">${escapeHtml(album.name)}</h3>
-                        ${album.description ? `<p class="album-card-desc">${escapeHtml(album.description)}</p>` : ''}
                         <div class="album-card-pills">
                             <span class="album-pill-mode" title="Yayınlama biçimi">
                                 <svg class="icon" style="width: 12px; height: 12px;"><use href="#icon-radio"></use></svg>
@@ -5512,7 +5506,6 @@
             document.getElementById('albumModalTitle').innerText = 'Yeni Albüm Oluştur';
             document.getElementById('albumModalId').value = '';
             document.getElementById('albumModalName').value = '';
-            document.getElementById('albumModalDesc').value = '';
             document.getElementById('albumModalIsActive').checked = true;
 
             const modeAll = document.querySelector('input[name="albumModalMode"][value="all"]');
@@ -5538,7 +5531,6 @@
             document.getElementById('albumModalTitle').innerText = 'Albümü Düzenle';
             document.getElementById('albumModalId').value = album.id;
             document.getElementById('albumModalName').value = album.name || '';
-            document.getElementById('albumModalDesc').value = album.description || '';
             document.getElementById('albumModalIsActive').checked = Boolean(album.isActive);
 
             const isDaily = album.schedule && album.schedule.mode === 'daily_rotation';
@@ -5701,7 +5693,6 @@
         async function saveAlbumForm() {
             const id = document.getElementById('albumModalId').value;
             const name = document.getElementById('albumModalName').value.trim();
-            const description = document.getElementById('albumModalDesc').value.trim();
             const isActive = document.getElementById('albumModalIsActive').checked;
             const modeInput = document.querySelector('input[name="albumModalMode"]:checked');
             const mode = modeInput ? modeInput.value : 'all';
@@ -5722,7 +5713,6 @@
 
             const payload = {
                 name,
-                description,
                 isActive,
                 mediaFiles: Array.from(currentAlbumModalMedia),
                 schedule: {
