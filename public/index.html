@@ -528,7 +528,8 @@
         html[data-theme="dark"] .btn-toggle-reset-password:hover { color: #cbd5e1; background: #1e293b; }
         html[data-theme="dark"] .reset-modal-error { background: rgba(185, 28, 28, 0.2); border-color: rgba(239, 68, 68, 0.3); color: #fca5a5; }
         html[data-theme="dark"] .reset-modal-error.is-success { background: rgba(22, 163, 74, 0.2); border-color: rgba(34, 197, 94, 0.3); color: #86efac; }
-        html[data-theme="dark"] #updateConfirmContent, html[data-theme="dark"] #streamPinConfirmContent { color: #cbd5e1; }
+        html[data-theme="dark"] #updateConfirmContent, html[data-theme="dark"] #streamPinConfirmContent, html[data-theme="dark"] #albumConfirmContent { color: #cbd5e1; }
+        html[data-theme="dark"] .album-confirm-note { background: rgba(245, 158, 11, 0.12) !important; border-color: rgba(245, 158, 11, 0.25) !important; color: #fde68a !important; }
         html[data-theme="dark"] .modal-footer { background: #071318; border-top-color: #16323e; }
 
         /* Aktif Tercihler Özeti (Genel Bakış) */
@@ -3965,6 +3966,40 @@
         </div>
     </div>
 
+    <!-- Albüm İşlem Onay Modalı -->
+    <div id="albumConfirmModal" class="modal-backdrop" style="display: none;" onclick="handleAlbumConfirmModalBackdropClick(event)">
+        <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="albumConfirmTitle" style="max-width: 480px;">
+            <div class="modal-header">
+                <div id="albumConfirmIconBadge" class="modal-icon-badge" style="background: rgba(245, 158, 11, 0.12); color: #d97706; border-color: rgba(245, 158, 11, 0.25);">
+                    <svg class="icon"><use id="albumConfirmModalIconUse" href="#icon-alert-triangle"></use></svg>
+                </div>
+                <div class="modal-header-copy">
+                    <h2 id="albumConfirmTitle">Günlük Rotasyon Modu</h2>
+                    <p class="modal-subtitle" id="albumConfirmSubtitle">Yayın Seçimleri Sıfırlanacak</p>
+                </div>
+                <button type="button" class="btn-modal-close" onclick="closeAlbumConfirmModal(false)" aria-label="Kapat">
+                    <svg class="icon"><use href="#icon-x"></use></svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="albumConfirmContent" style="font-size: 14px; line-height: 1.6; color: #334155;">
+                    Günlük rotasyon modunu açtığınızda albümdeki mevcut yayın seçimleriniz sıfırlanacaktır ve içerikler günlük kurala göre otomatik belirlenecektir.
+                </div>
+                <div id="albumConfirmNoteBox" class="album-confirm-note" style="display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 10px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.22); color: #92400e; font-size: 12.5px; line-height: 1.45;">
+                    <svg class="icon" style="width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; color: #d97706;"><use href="#icon-alert-triangle"></use></svg>
+                    <span id="albumConfirmNoteText">Mevcut manuel seçimleriniz temizlenir ve ekranda sadece rotasyona giren medyalar yayınlanır.</span>
+                </div>
+            </div>
+            <div class="modal-footer" style="border-radius: 0 0 16px 16px;">
+                <button type="button" class="btn btn-secondary" onclick="closeAlbumConfirmModal(false)" id="btnCancelAlbumConfirm">Vazgeç</button>
+                <button type="button" class="btn btn-primary" id="btnExecuteAlbumConfirm" style="background: var(--color-primary, #0891b2); border-color: var(--color-primary, #0891b2);">
+                    <svg class="icon"><use href="#icon-check"></use></svg>
+                    <span id="btnExecuteAlbumConfirmText">Evet, Rotasyonu Aç</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
 
 
     <script>
@@ -5946,6 +5981,97 @@
             renderAlbumCurrentMediaGrid();
         }
 
+        let albumConfirmResolver = null;
+
+        function showAlbumConfirmModal({
+            title = 'Onay Gerekiyor',
+            subtitle = 'Albüm İşlemi',
+            icon = '#icon-alert-triangle',
+            iconColor = '#d97706',
+            iconBg = 'rgba(245, 158, 11, 0.12)',
+            iconBorder = 'rgba(245, 158, 11, 0.25)',
+            message = '',
+            note = '',
+            confirmText = 'Onayla',
+            cancelText = 'Vazgeç'
+        } = {}) {
+            return new Promise((resolve) => {
+                albumConfirmResolver = resolve;
+
+                const titleEl = document.getElementById('albumConfirmTitle');
+                const subEl = document.getElementById('albumConfirmSubtitle');
+                const contentEl = document.getElementById('albumConfirmContent');
+                const noteBox = document.getElementById('albumConfirmNoteBox');
+                const noteText = document.getElementById('albumConfirmNoteText');
+                const iconUse = document.getElementById('albumConfirmModalIconUse');
+                const iconBadge = document.getElementById('albumConfirmIconBadge');
+                const confirmBtn = document.getElementById('btnExecuteAlbumConfirm');
+                const confirmTextEl = document.getElementById('btnExecuteAlbumConfirmText');
+                const cancelBtn = document.getElementById('btnCancelAlbumConfirm');
+
+                if (titleEl) titleEl.innerText = title;
+                if (subEl) subEl.innerText = subtitle;
+                if (contentEl) contentEl.innerText = message;
+
+                if (iconUse) iconUse.setAttribute('href', icon);
+                if (iconBadge) {
+                    iconBadge.style.background = iconBg;
+                    iconBadge.style.color = iconColor;
+                    iconBadge.style.borderColor = iconBorder;
+                }
+
+                if (noteBox && noteText) {
+                    if (note) {
+                        noteText.innerText = note;
+                        noteBox.style.display = 'flex';
+                    } else {
+                        noteBox.style.display = 'none';
+                    }
+                }
+
+                if (confirmTextEl) confirmTextEl.innerText = confirmText;
+                if (cancelBtn) cancelBtn.innerText = cancelText;
+
+                if (confirmBtn) {
+                    confirmBtn.onclick = () => {
+                        closeAlbumConfirmModal(true);
+                    };
+                }
+
+                const modal = document.getElementById('albumConfirmModal');
+                if (!modal) {
+                    resolve(false);
+                    return;
+                }
+
+                modal.style.display = 'flex';
+                requestAnimationFrame(() => {
+                    modal.classList.add('is-open');
+                });
+            });
+        }
+
+        function closeAlbumConfirmModal(result = false) {
+            const modal = document.getElementById('albumConfirmModal');
+            if (modal) {
+                modal.classList.remove('is-open');
+                setTimeout(() => {
+                    modal.style.display = 'none';
+                }, 200);
+            }
+            if (typeof albumConfirmResolver === 'function') {
+                const cb = albumConfirmResolver;
+                albumConfirmResolver = null;
+                cb(Boolean(result));
+            }
+        }
+
+        function handleAlbumConfirmModalBackdropClick(event) {
+            if (event.target === document.getElementById('albumConfirmModal')) {
+                closeAlbumConfirmModal(false);
+            }
+        }
+
         async function handleAlbumInlineRotationToggleChange() {
             const toggle = document.getElementById('albumInlineDailyRotationToggle');
             if (!toggle) return;
@@ -5955,7 +6081,19 @@
                     Array.from(currentInlineAlbumMedia).some(fn => savedSelection && savedSelection.has(fn));
 
                 if (hasSelections) {
-                    const proceed = confirm('Günlük rotasyon modunu açtığınızda albümdeki mevcut yayın seçimleriniz sıfırlanacaktır. Devam etmek istiyor musunuz?');
+                    const proceed = await showAlbumConfirmModal({
+                        title: 'Günlük Rotasyon Modu',
+                        subtitle: 'Yayın Seçimleri Sıfırlanacak',
+                        icon: '#icon-alert-triangle',
+                        iconColor: '#d97706',
+                        iconBg: 'rgba(245, 158, 11, 0.12)',
+                        iconBorder: 'rgba(245, 158, 11, 0.25)',
+                        message: 'Günlük rotasyon modunu açtığınızda albümdeki mevcut yayın seçimleriniz sıfırlanacaktır ve içerikler günlük kurala göre otomatik belirlenecektir.',
+                        note: 'Mevcut seçimleriniz temizlenir ve ekranda sadece rotasyona giren medyalar yayınlanır.',
+                        confirmText: 'Evet, Rotasyonu Aç',
+                        cancelText: 'Vazgeç'
+                    });
+
                     if (!proceed) {
                         toggle.checked = false;
                         return;
@@ -6311,7 +6449,18 @@
         async function setAllAlbumMediaSelection(selectAll) {
             const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
             if (isDaily) {
-                const proceed = confirm('Günlük rotasyon modu açıkken seçim yapamazsınız. Seçim yapmak için günlük rotasyonu kapatmak istiyor musunuz?');
+                const proceed = await showAlbumConfirmModal({
+                    title: 'Günlük Rotasyon Modu Açık',
+                    subtitle: 'Manuel Seçim Koruması',
+                    icon: '#icon-alert-triangle',
+                    iconColor: '#d97706',
+                    iconBg: 'rgba(245, 158, 11, 0.12)',
+                    iconBorder: 'rgba(245, 158, 11, 0.25)',
+                    message: 'Günlük rotasyon modu açıkken toplu seçim yapamazsınız. Seçim yapmak için günlük rotasyonu kapatmak istiyor musunuz?',
+                    note: 'Günlük rotasyon kapatıldığında albüm medyalarını serbestçe seçebilirsiniz.',
+                    confirmText: 'Rotasyonu Kapat',
+                    cancelText: 'Vazgeç'
+                });
                 if (!proceed) return;
 
                 const rotToggle = document.getElementById('albumInlineDailyRotationToggle');
@@ -6457,7 +6606,18 @@
         async function toggleMediaStreamFromAlbum(fileName, card) {
             const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
             if (isDaily) {
-                const proceed = confirm('Günlük rotasyon modu açıkken seçim yapamazsınız. Seçim yapmak için günlük rotasyonu kapatmak istiyor musunuz?');
+                const proceed = await showAlbumConfirmModal({
+                    title: 'Günlük Rotasyon Modu Açık',
+                    subtitle: 'Manuel Seçim Koruması',
+                    icon: '#icon-alert-triangle',
+                    iconColor: '#d97706',
+                    iconBg: 'rgba(245, 158, 11, 0.12)',
+                    iconBorder: 'rgba(245, 158, 11, 0.25)',
+                    message: 'Günlük rotasyon modu açıkken tekil seçim yapamazsınız. Seçim yapmak için günlük rotasyonu kapatmak istiyor musunuz?',
+                    note: 'Günlük rotasyon kapatıldığında medyaları manuel olarak yayına alabilir veya çıkarabilirsiniz.',
+                    confirmText: 'Rotasyonu Kapat',
+                    cancelText: 'Vazgeç'
+                });
                 if (!proceed) return;
 
                 const rotToggle = document.getElementById('albumInlineDailyRotationToggle');
@@ -8889,6 +9049,15 @@
 
         // Medya Oynatıcı & Tam Ekran Klavye Kısayolları (Space, Sol/Sağ Ok, F)
         document.addEventListener('keydown', (e) => {
+            const albumModal = document.getElementById('albumConfirmModal');
+            if (albumModal && albumModal.classList.contains('is-open')) {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeAlbumConfirmModal(false);
+                }
+                return;
+            }
+
             const pinModal = document.getElementById('streamPinConfirmModal');
             if (pinModal && pinModal.classList.contains('is-open')) {
                 if (e.key === 'Escape') {
