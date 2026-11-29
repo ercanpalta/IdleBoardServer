@@ -3288,18 +3288,34 @@
                     <div class="album-inline-main">
                         <!-- 1. BÖLÜM: Albümdeki Medyalar (Varsayılan Görünüm - Sadece bu albümdeki görseller) -->
                         <div id="albumContentsSection" class="album-inline-gallery-section">
-                            <div class="gallery-toolbar" style="margin-bottom: 14px;">
-                                <div class="album-inline-gallery-heading">
-                                    <svg class="icon" style="color: var(--color-primary);"><use href="#icon-image"></use></svg>
-                                    <span style="font-weight: 700; color: #1e293b; font-size: 14.5px;">Albümdeki Medyalar</span>
-                                    <span id="albumContentsCountBadge" class="tab-pill" style="font-size: 12px; margin-left: 4px;">0 Medya</span>
-                                </div>
-                                <div class="gallery-toolbar-actions">
-                                    <button class="btn btn-primary" type="button" onclick="openAlbumMediaPicker()">
-                                        <svg class="icon"><use href="#icon-plus"></use></svg>
-                                        <span>Medya Ekle</span>
+                            <!-- Albüm İçi Görsel Yükleme Alanı -->
+                            <div class="upload-card" onclick="document.getElementById('albumFileInput').click()" ondragover="event.preventDefault();" ondrop="handleAlbumDrop(event)">
+                                <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 600; color: #334155;">
+                                    <svg class="icon"><use href="#icon-upload"></use></svg> Bir veya birden fazla görsel veya video seçip yükleyin
+                                </p>
+                                <p style="margin: 0 0 12px 0; font-size: 12.5px; color: #64748b;">
+                                    Desteklenen formatlar: JPG, PNG, WebP, MP4 (Maksimum 100 MB, videolar en fazla 60 saniye)
+                                </p>
+                                <input type="file" id="albumFileInput" accept=".jpg,.jpeg,.png,.webp,.mp4,image/jpeg,image/png,image/webp,video/mp4" multiple onchange="uploadAlbumMediaFiles(event)" onclick="event.stopPropagation()">
+                                <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;" onclick="event.stopPropagation()">
+                                    <button id="btnAlbumUploadComputer" class="btn" type="button" onclick="document.getElementById('albumFileInput').click()">
+                                        <svg class="icon"><use href="#icon-upload"></use></svg>
+                                        <span>Bilgisayardan Yükle</span>
+                                    </button>
+                                    <button id="btnAlbumSelectFromGallery" class="btn btn-secondary" type="button" onclick="openAlbumMediaPicker()">
+                                        <svg class="icon"><use href="#icon-image"></use></svg>
+                                        <span>Galeriden Seç</span>
                                     </button>
                                 </div>
+                                <span id="albumUploadStatus" class="upload-status" role="status" aria-live="polite"></span>
+                            </div>
+
+                            <!-- Albüm Medya Araç Çubuğu (Tümünü Seç / Seçimi Temizle / Seçili Sayısı) -->
+                            <div class="gallery-toolbar" style="margin-bottom: 14px;">
+                                <button class="btn btn-secondary" type="button" onclick="setAllAlbumMediaSelection(true)">Tümünü Seç</button>
+                                <button class="btn-back" type="button" onclick="setAllAlbumMediaSelection(false)">Seçimi Temizle</button>
+                                <span id="albumMediaSelectionStatus" class="gallery-status" role="status" aria-live="polite">0 / 0 görsel seçili</span>
+                                <span id="albumContentsCountBadge" class="tab-pill" style="font-size: 12px; margin-left: auto;">0 Medya</span>
                             </div>
 
                             <!-- Sadece bu albümdeki medyaların listelendiği ızgara -->
@@ -3386,11 +3402,11 @@
                                     </div>
                                     <div class="theme-options album-order-options" role="radiogroup" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                                         <label class="theme-option" style="justify-content: center; padding: 9px 8px; text-align: center; font-size: 13px;">
-                                            <input type="radio" name="albumInlineRotationOrder" value="sequential" checked onchange="checkAlbumDirtyState();">
+                                            <input type="radio" name="albumInlineRotationOrder" value="sequential" checked onchange="checkAlbumDirtyState(); renderAlbumCurrentMediaGrid();">
                                             <span>Sıralı (Ardışık)</span>
                                         </label>
                                         <label class="theme-option" style="justify-content: center; padding: 9px 8px; text-align: center; font-size: 13px;">
-                                            <input type="radio" name="albumInlineRotationOrder" value="random" onchange="checkAlbumDirtyState();">
+                                            <input type="radio" name="albumInlineRotationOrder" value="random" onchange="checkAlbumDirtyState(); renderAlbumCurrentMediaGrid();">
                                             <span>Rastgele Seçim</span>
                                         </label>
                                     </div>
@@ -5861,6 +5877,9 @@
 
             currentInlineAlbumMedia = new Set(isEdit && album && Array.isArray(album.mediaFiles) ? album.mediaFiles : []);
 
+            const upStatus = document.getElementById('albumUploadStatus');
+            if (upStatus) upStatus.innerText = '';
+
             if (!savedSelection || savedSelection.size === 0 || !Array.isArray(galleryImages) || galleryImages.length === 0) {
                 if (typeof loadGallery === 'function') {
                     loadGallery(true).catch(console.error);
@@ -5907,6 +5926,7 @@
             if (fields) {
                 fields.style.display = isChecked ? 'flex' : 'none';
             }
+            renderAlbumCurrentMediaGrid();
         }
 
         function adjustAlbumInlineDailyCount(delta) {
@@ -5916,6 +5936,7 @@
             val = Math.max(1, Math.min(50, val + delta));
             input.value = val;
             if (display) display.innerText = `${val} Medya`;
+            renderAlbumCurrentMediaGrid();
             checkAlbumDirtyState();
         }
 
@@ -5940,10 +5961,249 @@
             }
         }
 
+        function handleAlbumDrop(event) {
+            event.preventDefault();
+            if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+                uploadAlbumMediaFiles({ target: { files: event.dataTransfer.files } });
+            }
+        }
+
+        let albumUploadStatusTimer = null;
+        async function uploadAlbumMediaFiles(event) {
+            const files = Array.from(event.target.files || []);
+            event.target.value = '';
+            if (files.length === 0) return;
+
+            const uploadBtn = document.getElementById('btnAlbumUploadComputer');
+            const fileInput = document.getElementById('albumFileInput');
+            const status = document.getElementById('albumUploadStatus');
+            const failedFiles = [];
+            const uploadWarnings = [];
+            const newlyAddedFiles = [];
+            let uploadedCount = 0;
+
+            clearTimeout(albumUploadStatusTimer);
+            if (status) status.innerText = '';
+            if (uploadBtn) uploadBtn.disabled = true;
+            if (fileInput) fileInput.disabled = true;
+
+            try {
+                for (const [index, file] of files.entries()) {
+                    if (file.size > 100 * 1024 * 1024) {
+                        failedFiles.push(`${file.name} (Dosya boyutu 100 MB sınırını aşıyor)`);
+                        continue;
+                    }
+
+                    const formData = new FormData();
+                    formData.append('image', file);
+
+                    let videoMeta = null;
+                    if (file.name.toLowerCase().endsWith('.mp4')) {
+                        if (status) status.innerText = `${index + 1} / ${files.length} video çözümleniyor: ${file.name}`;
+                        try {
+                            if (typeof getVideoDurationAndCover === 'function') {
+                                videoMeta = await getVideoDurationAndCover(file);
+                                if (videoMeta.duration && videoMeta.duration > 60) {
+                                    failedFiles.push(`${file.name} (Video süresi maksimum 60 saniye olabilir: ${Math.round(videoMeta.duration)} sn)`);
+                                    continue;
+                                }
+                                if (videoMeta.duration && videoMeta.duration > 0) {
+                                    formData.append('duration', videoMeta.duration);
+                                }
+                            }
+                        } catch (e) {
+                            console.warn('Video süresi okunamadı:', e);
+                        }
+                    }
+
+                    if (status) status.innerText = `${index + 1} / ${files.length} yükleniyor: ${file.name}`;
+
+                    try {
+                        const res = await fetch('/api/upload', {
+                            method: 'POST',
+                            headers: getAuthHeaders(),
+                            body: formData
+                        });
+                        if (handleApiError(res)) return;
+
+                        const result = await res.json();
+                        if (!res.ok || !result.success) {
+                            const errNote = result && result.error ? ` (${result.error})` : '';
+                            failedFiles.push(`${file.name}${errNote}`);
+                        } else {
+                            uploadedCount++;
+                            if (result.fileName) {
+                                newlyAddedFiles.push(result.fileName);
+                            }
+                            if (result.warning) {
+                                uploadWarnings.push(`${file.name}: ${result.warning}`);
+                            }
+                            if (videoMeta && result.fileName) {
+                                if (videoMeta.dataUrl && typeof videoCoverCache !== 'undefined') {
+                                    videoCoverCache.set(result.fileName, videoMeta.dataUrl);
+                                }
+                                if (videoMeta.coverBlob) {
+                                    fetch(`/api/media/cover/${encodeURIComponent(result.fileName)}`, {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'image/jpeg',
+                                            ...getAuthHeaders()
+                                        },
+                                        body: videoMeta.coverBlob
+                                    }).catch(() => {});
+                                }
+                            }
+                        }
+                    } catch (err) {
+                        console.error(`Görsel yüklenemedi (${file.name}):`, err);
+                        failedFiles.push(`${file.name} (Ağ/sunucu hatası)`);
+                    }
+                }
+
+                if (typeof loadGallery === 'function') {
+                    await loadGallery(true);
+                }
+
+                if (newlyAddedFiles.length > 0) {
+                    newlyAddedFiles.forEach(fn => currentInlineAlbumMedia.add(fn));
+                    renderAlbumCurrentMediaGrid();
+                    updateAlbumInlineSelectedBadge();
+                    checkAlbumDirtyState();
+                }
+
+                if (status) {
+                    if (uploadWarnings.length > 0) {
+                        const failMsg = failedFiles.length ? `<br><span style="color:#ef4444;">Yüklenemeyenler: ${failedFiles.join(', ')}</span>` : '';
+                        status.innerHTML = `<span style="color:#d97706; font-weight:600;">⚠️ ${uploadedCount} dosya yüklendi ve albüme eklendi ancak uyarı var:</span><br>${uploadWarnings.map(w => '<span style="color:#b45309; font-size:12px;">• ' + w + '</span>').join('<br>')}${failMsg}`;
+                    } else if (failedFiles.length > 0) {
+                        status.innerHTML = `<span style="color:#ef4444;">${failedFiles.join('<br>')}</span>`;
+                    } else {
+                        status.innerHTML = `<span style="color:#10b981; font-weight:600;">✓ ${uploadedCount} medya yüklendi ve albüme eklendi.</span>`;
+                    }
+
+                    albumUploadStatusTimer = setTimeout(() => {
+                        if (status) status.innerText = '';
+                    }, 5000);
+                }
+            } finally {
+                if (uploadBtn) uploadBtn.disabled = false;
+                if (fileInput) fileInput.disabled = false;
+            }
+        }
+
+        function getActiveDailyRotationFiles() {
+            const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
+            if (!isDaily) return null;
+
+            const mediaList = Array.from(currentInlineAlbumMedia);
+            if (mediaList.length === 0) return new Set();
+
+            const album = currentEditingAlbumId ? allAlbums.find(a => a.id === currentEditingAlbumId) : null;
+            if (album && album.schedule && Array.isArray(album.schedule.activeRotationFiles) && album.schedule.activeRotationFiles.length > 0) {
+                const validActive = album.schedule.activeRotationFiles.filter(fn => currentInlineAlbumMedia.has(fn));
+                if (validActive.length > 0) {
+                    return new Set(validActive);
+                }
+            }
+
+            const countInput = parseInt(document.getElementById('albumInlineDailyCount')?.value, 10) || 1;
+            const count = Math.min(Math.max(1, countInput), mediaList.length);
+            const orderInput = document.querySelector('input[name="albumInlineRotationOrder"]:checked');
+            const order = orderInput ? orderInput.value : 'sequential';
+
+            if (order === 'sequential') {
+                let startIdx = (album && album.schedule && parseInt(album.schedule.sequentialIndex, 10)) || 0;
+                if (isNaN(startIdx) || startIdx < 0 || startIdx >= mediaList.length) startIdx = 0;
+                const picked = [];
+                for (let i = 0; i < count; i++) {
+                    picked.push(mediaList[(startIdx + i) % mediaList.length]);
+                }
+                return new Set(picked);
+            } else {
+                return new Set(mediaList.slice(0, count));
+            }
+        }
+
+        function updateAlbumMediaSelectionStatus() {
+            const statusEl = document.getElementById('albumMediaSelectionStatus');
+            if (!statusEl) return;
+
+            const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
+            const total = currentInlineAlbumMedia.size;
+
+            if (isDaily) {
+                const dailyActiveSet = getActiveDailyRotationFiles();
+                const activeCount = dailyActiveSet ? dailyActiveSet.size : 0;
+                statusEl.innerText = `${activeCount} / ${total} görsel yayında (Günlük Rotasyon)`;
+            } else {
+                let selectedCount = 0;
+                currentInlineAlbumMedia.forEach(fn => {
+                    if (savedSelection && savedSelection.has(fn)) selectedCount++;
+                });
+                statusEl.innerText = `${selectedCount} / ${total} görsel seçili`;
+            }
+        }
+
+        async function syncSavedSelectionToServer() {
+            try {
+                const res = await fetch('/api/gallery/selection', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...getAuthHeaders()
+                    },
+                    body: JSON.stringify({ selectedImages: Array.from(savedSelection) })
+                });
+                if (handleApiError(res)) return;
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    savedSelection = new Set(data.selectedImages);
+                }
+            } catch (err) {
+                console.error('Yayın seçimi sunucuya kaydedilemedi:', err);
+            }
+        }
+
+        async function setAllAlbumMediaSelection(selectAll) {
+            const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
+            if (isDaily) {
+                const proceed = confirm('Günlük rotasyon modu açıkken seçim yapamazsınız. Seçim yapmak için günlük rotasyonu kapatmak istiyor musunuz?');
+                if (!proceed) return;
+
+                const rotToggle = document.getElementById('albumInlineDailyRotationToggle');
+                if (rotToggle) rotToggle.checked = false;
+                toggleAlbumInlineRotationSwitch();
+                checkAlbumDirtyState();
+
+                currentInlineAlbumMedia.forEach(fn => savedSelection.delete(fn));
+                await syncSavedSelectionToServer();
+                renderAlbumCurrentMediaGrid();
+                return;
+            }
+
+            if (selectAll) {
+                currentInlineAlbumMedia.forEach(fn => savedSelection.add(fn));
+            } else {
+                currentInlineAlbumMedia.forEach(fn => savedSelection.delete(fn));
+            }
+
+            await syncSavedSelectionToServer();
+            renderAlbumCurrentMediaGrid();
+
+            const galleryCards = document.querySelectorAll('#imageGrid .gallery-card');
+            for (const gc of galleryCards) {
+                const fn = gc.dataset.filename;
+                if (currentInlineAlbumMedia.has(fn)) {
+                    setGalleryImageVisibility(gc, savedSelection.has(fn));
+                }
+            }
+        }
+
         function renderAlbumCurrentMediaGrid() {
             const grid = document.getElementById('albumCurrentMediaGrid');
             if (!grid) return;
             updateAlbumInlineSelectedBadge();
+            updateAlbumMediaSelectionStatus();
 
             grid.innerHTML = '';
 
@@ -5954,19 +6214,22 @@
                             <svg class="icon" style="width: 28px; height: 28px;"><use href="#icon-image"></use></svg>
                         </span>
                         <h3>Bu albümde henüz medya bulunmuyor</h3>
-                        <p>Galerinizdeki fotoğraf ve videoları bu albüme eklemek için 'Medya Ekle' butonuna tıklayın.</p>
+                        <p>Galerinizdeki fotoğraf ve videoları bu albüme eklemek için 'Galeriden Seç' veya 'Bilgisayardan Yükle' butonlarını kullanabilirsiniz.</p>
                         <button class="btn btn-primary" type="button" onclick="openAlbumMediaPicker()">
                             <svg class="icon"><use href="#icon-plus"></use></svg>
-                            <span>Medya Ekle</span>
+                            <span>Galeriden Medya Seç</span>
                         </button>
                     </div>
                 `;
                 return;
             }
 
+            const dailyActiveSet = getActiveDailyRotationFiles();
+            const isDaily = dailyActiveSet !== null;
+
             const fragment = document.createDocumentFragment();
             currentInlineAlbumMedia.forEach(fileName => {
-                const isSelected = Boolean(savedSelection && savedSelection.has(fileName));
+                const isSelected = isDaily ? dailyActiveSet.has(fileName) : Boolean(savedSelection && savedSelection.has(fileName));
                 const card = document.createElement('div');
                 card.className = 'card gallery-card album-current-media-card' + (isSelected ? ' is-selected' : '');
                 card.dataset.filename = fileName;
@@ -6028,12 +6291,15 @@
                 visibilityButton.className = 'btn-small btn-toggle-visibility' + (isSelected ? ' is-visible' : '');
                 visibilityButton.type = 'button';
                 visibilityButton.setAttribute('aria-pressed', String(isSelected));
-                visibilityButton.title = isSelected
-                    ? `Ekranda gösteriliyor: ${fileName}`
-                    : `Ekranda gizli: ${fileName}`;
-                visibilityButton.setAttribute('aria-label', isSelected
-                    ? `Görsel ekranda gösteriliyor: ${fileName}. Gizlemek için tıklayın`
-                    : `Görsel ekranda gizli: ${fileName}. Göstermek için tıklayın`);
+                
+                let titleStr = '';
+                if (isDaily) {
+                    titleStr = isSelected ? `Günlük rotasyonda aktif: ${fileName}` : `Günlük rotasyonda pasif: ${fileName}`;
+                } else {
+                    titleStr = isSelected ? `Ekranda gösteriliyor: ${fileName}` : `Ekranda gizli: ${fileName}`;
+                }
+                visibilityButton.title = titleStr;
+                visibilityButton.setAttribute('aria-label', titleStr);
                 visibilityButton.innerHTML = `<svg class="icon"><use href="#${isSelected ? 'icon-eye' : 'icon-eye-off'}"></use></svg>`;
                 visibilityButton.addEventListener('click', (e) => {
                     e.stopPropagation();
@@ -6051,6 +6317,22 @@
         }
 
         async function toggleMediaStreamFromAlbum(fileName, card) {
+            const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
+            if (isDaily) {
+                const proceed = confirm('Günlük rotasyon modu açıkken seçim yapamazsınız. Seçim yapmak için günlük rotasyonu kapatmak istiyor musunuz?');
+                if (!proceed) return;
+
+                const rotToggle = document.getElementById('albumInlineDailyRotationToggle');
+                if (rotToggle) rotToggle.checked = false;
+                toggleAlbumInlineRotationSwitch();
+                checkAlbumDirtyState();
+
+                currentInlineAlbumMedia.forEach(fn => savedSelection.delete(fn));
+                await syncSavedSelectionToServer();
+                renderAlbumCurrentMediaGrid();
+                return;
+            }
+
             const isNowVisible = !savedSelection.has(fileName);
             if (isNowVisible) {
                 savedSelection.add(fileName);
@@ -6067,6 +6349,8 @@
                     break;
                 }
             }
+
+            updateAlbumMediaSelectionStatus();
 
             const status = document.getElementById('galleryStatus');
             if (status && Array.isArray(galleryImages)) {
@@ -6099,6 +6383,7 @@
                             break;
                         }
                     }
+                    updateAlbumMediaSelectionStatus();
                 }
             } catch (err) {
                 console.error('Yayın durumu kaydedilemedi:', err);
@@ -6114,6 +6399,7 @@
                         break;
                     }
                 }
+                updateAlbumMediaSelectionStatus();
             }
         }
 
@@ -6122,6 +6408,7 @@
             renderAlbumCurrentMediaGrid();
             syncPickerCardState(fileName);
             updateAlbumInlineSelectedBadge();
+            updateAlbumMediaSelectionStatus();
             checkAlbumDirtyState();
         }
 
