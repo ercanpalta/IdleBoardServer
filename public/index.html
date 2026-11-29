@@ -2065,6 +2065,8 @@
             flex-direction: column;
             box-shadow: 0 1px 2px rgba(0,0,0,0.04);
             transition: all 0.15s ease;
+            cursor: pointer;
+            user-select: none;
         }
         .album-card:hover {
             box-shadow: 0 4px 12px -2px rgba(0,0,0,0.08);
@@ -2250,9 +2252,19 @@
         }
 
         /* Albüm Modal ve Medya Seçici */
+        #albumModal.modal-backdrop {
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            background: rgba(15, 23, 42, 0.75);
+            transition: opacity 0.12s ease;
+        }
         .album-modal-dialog {
             max-width: 660px;
             width: 100%;
+            transform: none !important;
+            transition: none !important;
+            contain: content;
+            box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.4);
         }
         .album-modal-body {
             max-height: calc(85vh - 140px);
@@ -2383,7 +2395,8 @@
             border: 2px solid transparent;
             cursor: pointer;
             background: #0f172a;
-            transition: all 0.15s ease;
+            transition: border-color 0.12s ease, box-shadow 0.12s ease;
+            contain: layout paint;
         }
         .album-media-item img {
             width: 100%;
@@ -5487,6 +5500,10 @@
                         </div>
                     </div>
                 `;
+                card.onclick = (e) => {
+                    if (e.target.closest('.album-card-footer')) return;
+                    openEditAlbumModal(album.id);
+                };
                 grid.appendChild(card);
             });
         }
@@ -5589,49 +5606,79 @@
             if (display) display.innerText = `${val} Medya`;
         }
 
-        function renderAlbumMediaPicker() {
-            const grid = document.getElementById('albumMediaPickerGrid');
+        function updateAlbumSelectedCountBadge() {
             const countBadge = document.getElementById('albumSelectedCountBadge');
-            if (!grid) return;
-            grid.innerHTML = '';
-
             if (countBadge) {
                 countBadge.innerText = `${currentAlbumModalMedia.size} Seçili`;
             }
+        }
+
+        function renderAlbumMediaPicker() {
+            const grid = document.getElementById('albumMediaPickerGrid');
+            if (!grid) return;
+            updateAlbumSelectedCountBadge();
 
             if (!Array.isArray(galleryImages) || galleryImages.length === 0) {
                 grid.innerHTML = `<div style="grid-column: 1 / -1; padding: 20px; text-align: center; color: #64748b; font-size: 12.5px;">Galeride henüz görsel veya video bulunmuyor.</div>`;
+                grid.dataset.renderedKey = '';
                 return;
             }
+
+            const currentKey = galleryImages.join('|');
+            if (grid.dataset.renderedKey === currentKey) {
+                // DOM'u yeniden yaratmadan sadece seçim durumlarını güncelle (0 gecikme)
+                const items = grid.querySelectorAll('.album-media-item');
+                items.forEach(item => {
+                    const fileName = item.dataset.filename;
+                    item.classList.toggle('is-selected', currentAlbumModalMedia.has(fileName));
+                });
+                return;
+            }
+
+            grid.innerHTML = '';
+            const fragment = document.createDocumentFragment();
 
             galleryImages.forEach(fileName => {
                 const item = document.createElement('div');
                 const isSelected = currentAlbumModalMedia.has(fileName);
                 item.className = `album-media-item ${isSelected ? 'is-selected' : ''}`;
+                item.dataset.filename = fileName;
                 item.title = fileName;
-                item.onclick = () => toggleAlbumMediaSelection(fileName);
+                item.onclick = (e) => {
+                    e.stopPropagation();
+                    toggleAlbumMediaSelection(fileName, item);
+                };
 
                 const isVid = isVideoExtension(fileName);
                 const thumbSrc = `/thumbnails/${encodeURIComponent(fileName)}`;
 
                 item.innerHTML = `
-                    <img src="${thumbSrc}" alt="${escapeHtml(fileName)}" loading="lazy">
+                    <img src="${thumbSrc}" alt="${escapeHtml(fileName)}" loading="lazy" decoding="async">
                     <div class="album-media-checkbox">
                         <svg class="icon"><use href="#icon-check"></use></svg>
                     </div>
                     ${isVid ? '<span class="album-media-badge-video">▶</span>' : ''}
                 `;
-                grid.appendChild(item);
+                fragment.appendChild(item);
             });
+
+            grid.appendChild(fragment);
+            grid.dataset.renderedKey = currentKey;
         }
 
-        function toggleAlbumMediaSelection(fileName) {
+        function toggleAlbumMediaSelection(fileName, itemElement) {
             if (currentAlbumModalMedia.has(fileName)) {
                 currentAlbumModalMedia.delete(fileName);
             } else {
                 currentAlbumModalMedia.add(fileName);
             }
-            renderAlbumMediaPicker();
+            if (itemElement) {
+                itemElement.classList.toggle('is-selected', currentAlbumModalMedia.has(fileName));
+            } else {
+                const item = document.querySelector(`#albumMediaPickerGrid .album-media-item[data-filename="${CSS.escape(fileName)}"]`);
+                if (item) item.classList.toggle('is-selected', currentAlbumModalMedia.has(fileName));
+            }
+            updateAlbumSelectedCountBadge();
         }
 
         function selectAllAlbumMedia(selectAll) {
@@ -5640,7 +5687,15 @@
             } else {
                 currentAlbumModalMedia.clear();
             }
-            renderAlbumMediaPicker();
+            const grid = document.getElementById('albumMediaPickerGrid');
+            if (grid) {
+                const items = grid.querySelectorAll('.album-media-item');
+                items.forEach(item => {
+                    const fileName = item.dataset.filename;
+                    item.classList.toggle('is-selected', currentAlbumModalMedia.has(fileName));
+                });
+            }
+            updateAlbumSelectedCountBadge();
         }
 
         async function saveAlbumForm() {
