@@ -21,6 +21,7 @@ app.use(require('./routes/media'));
 app.use(require('./routes/events'));
 app.use(require('./routes/auth'));
 app.use(require('./routes/gallery'));
+app.use(require('./routes/album'));
 app.use(require('./routes/stream'));
 app.use(require('./routes/settings'));
 app.use(require('./routes/activity'));

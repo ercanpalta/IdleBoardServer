@@ -1,0 +1,244 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const express = require('express');
+const cfg = require('../src/config');
+const auth = require('../src/services/auth');
+const state = require('../src/state');
+const albumService = require('../src/services/album');
+const playlist = require('../src/services/playlist');
+const albumRouter = require('../src/routes/album');
+
+test('Album Service: Günlük rotasyon sıralı (sequential) mantığı gün geçişlerinde doğru ilerler', (t) => {
+    const album = {
+        id: 'test_seq_album',
+        name: 'İSG Duyuruları',
+        mediaFiles: ['m1.jpg', 'm2.jpg', 'm3.jpg', 'm4.jpg'],
+        isActive: true,
+        schedule: {
+            mode: 'daily_rotation',
+            dailyCount: 2,
+            rotationOrder: 'sequential',
+            lastRotationDate: null,
+            sequentialIndex: 0,
+            activeRotationFiles: []
+        }
+    };
+
+    // 1. Gün: İlk 2 medya seçilmeli (m1, m2), sequentialIndex 2 olmalı
+    const changed1 = albumService.computeDailyRotation(album, '2026-11-01');
+    assert.strictEqual(changed1, true);
+    assert.deepStrictEqual(album.schedule.activeRotationFiles, ['m1.jpg', 'm2.jpg']);
+    assert.strictEqual(album.schedule.sequentialIndex, 2);
+    assert.strictEqual(album.schedule.lastRotationDate, '2026-11-01');
+
+    // Aynı gün tekrar çağrıldığında değişiklik olmamalı
+    const changedSameDay = albumService.computeDailyRotation(album, '2026-11-01');
+    assert.strictEqual(changedSameDay, false);
+    assert.deepStrictEqual(album.schedule.activeRotationFiles, ['m1.jpg', 'm2.jpg']);
+
+    // 2. Gün: Sonraki 2 medya seçilmeli (m3, m4), sequentialIndex başa sarmalı (0)
+    const changed2 = albumService.computeDailyRotation(album, '2026-11-02');
+    assert.strictEqual(changed2, true);
+    assert.deepStrictEqual(album.schedule.activeRotationFiles, ['m3.jpg', 'm4.jpg']);
+    assert.strictEqual(album.schedule.sequentialIndex, 0);
+
+    // 3. Gün: Başa dönüp tekrar (m1, m2) seçilmeli
+    const changed3 = albumService.computeDailyRotation(album, '2026-11-03');
+    assert.strictEqual(changed3, true);
+    assert.deepStrictEqual(album.schedule.activeRotationFiles, ['m1.jpg', 'm2.jpg']);
+    assert.strictEqual(album.schedule.sequentialIndex, 2);
+});
+
+test('Album Service: Günlük rotasyon rastgele (random) modda belirtilen adette benzersiz medya seçer', (t) => {
+    const album = {
+        id: 'test_rand_album',
+        name: 'Rastgele Duyurular',
+        mediaFiles: ['r1.jpg', 'r2.jpg', 'r3.jpg', 'r4.jpg', 'r5.jpg'],
+        isActive: true,
+        schedule: {
+            mode: 'daily_rotation',
+            dailyCount: 3,
+            rotationOrder: 'random',
+            lastRotationDate: null,
+            sequentialIndex: 0,
+            activeRotationFiles: []
+        }
+    };
+
+    const changed = albumService.computeDailyRotation(album, '2026-11-01');
+    assert.strictEqual(changed, true);
+    assert.strictEqual(album.schedule.activeRotationFiles.length, 3);
+    // Seçilenlerin hepsi mediaFiles içinde olmalı ve benzersiz olmalı
+    const uniqueSet = new Set(album.schedule.activeRotationFiles);
+    assert.strictEqual(uniqueSet.size, 3);
+    for (const file of album.schedule.activeRotationFiles) {
+        assert.strictEqual(album.mediaFiles.includes(file), true);
+    }
+});
+
+test('Album REST API: Tam CRUD döngüsü ve aktif/pasif durum geçişleri', async (t) => {
+    const app = express();
+    app.use(express.json());
+    app.use(albumRouter);
+
+    const server = http.createServer(app);
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const token = auth.registerToken();
+    const headers = {
+        'Content-Type': 'application/json',
+        'x-admin-token': token
+    };
+
+    let createdAlbumId = null;
+
+    t.after(() => {
+        auth.activeTokens.delete(token);
+        if (createdAlbumId) {
+            try { albumService.deleteAlbum(createdAlbumId); } catch (e) {}
+        }
+        if (state.slideshowTimer) {
+            clearTimeout(state.slideshowTimer);
+            state.slideshowTimer = null;
+        }
+        if (typeof server.closeAllConnections === 'function') {
+            server.closeAllConnections();
+        }
+        server.close();
+    });
+
+    // 1. İsimsiz albüm oluşturma denemesi (400 beklenir)
+    const resInvalid = await fetch(`${baseUrl}/api/albums`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: '' })
+    });
+    assert.strictEqual(resInvalid.status, 400);
+
+    // 2. Geçerli albüm oluşturma
+    const resCreate = await fetch(`${baseUrl}/api/albums`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+            name: 'Fabrika Güvenlik Kuralları',
+            description: 'Günlük hatırlatmalar',
+            mediaFiles: [],
+            isActive: true,
+            schedule: {
+                mode: 'daily_rotation',
+                dailyCount: 2,
+                rotationOrder: 'sequential'
+            }
+        })
+    });
+    assert.strictEqual(resCreate.status, 201);
+    const bodyCreate = await resCreate.json();
+    assert.strictEqual(bodyCreate.success, true);
+    assert.ok(bodyCreate.album.id);
+    assert.strictEqual(bodyCreate.album.name, 'Fabrika Güvenlik Kuralları');
+    createdAlbumId = bodyCreate.album.id;
+
+    // 3. Tekil albüm detayı getirme
+    const resGet = await fetch(`${baseUrl}/api/albums/${createdAlbumId}`, { headers });
+    assert.strictEqual(resGet.status, 200);
+    const bodyGet = await resGet.json();
+    assert.strictEqual(bodyGet.album.name, 'Fabrika Güvenlik Kuralları');
+
+    // 4. Albüm güncelleme
+    const resUpdate = await fetch(`${baseUrl}/api/albums/${createdAlbumId}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({
+            name: 'Güncellenmiş İSG Albümü',
+            schedule: {
+                mode: 'all'
+            }
+        })
+    });
+    assert.strictEqual(resUpdate.status, 200);
+    const bodyUpdate = await resUpdate.json();
+    assert.strictEqual(bodyUpdate.album.name, 'Güncellenmiş İSG Albümü');
+    assert.strictEqual(bodyUpdate.album.schedule.mode, 'all');
+
+    // 5. Albüm yayın durumu değiştirme (toggle)
+    const resToggle = await fetch(`${baseUrl}/api/albums/${createdAlbumId}/toggle`, {
+        method: 'POST',
+        headers
+    });
+    assert.strictEqual(resToggle.status, 200);
+    const bodyToggle = await resToggle.json();
+    assert.strictEqual(bodyToggle.album.isActive, false);
+
+    // 6. Albümü silme
+    const resDelete = await fetch(`${baseUrl}/api/albums/${createdAlbumId}`, {
+        method: 'DELETE',
+        headers
+    });
+    assert.strictEqual(resDelete.status, 200);
+    const bodyDelete = await resDelete.json();
+    assert.strictEqual(bodyDelete.success, true);
+
+    // 7. Silinen albüm tekrar sorgulandığında 404 dönmeli
+    const resGetAfterDelete = await fetch(`${baseUrl}/api/albums/${createdAlbumId}`, { headers });
+    assert.strictEqual(resGetAfterDelete.status, 404);
+    createdAlbumId = null;
+});
+
+test('Playlist Entegrasyonu: Ana akış seçimleri ile aktif albüm medyaları birleştirilir', (t) => {
+    // Disk üzerindeki ilk mevcut görseli alalım
+    let realImages = [];
+    try {
+        realImages = fs.readdirSync(cfg.IMAGES_DIR).filter(f => !f.startsWith('.'));
+    } catch (e) {}
+
+    if (realImages.length < 2) {
+        // En az 2 görsel yoksa sentetik test ortamı oluşturulamaz, atla
+        return;
+    }
+
+    const imgA = realImages[0];
+    const imgB = realImages[1];
+
+    // Ana akışta yalnızca imgA seçili olsun
+    state.selectedImageFiles = new Set([imgA]);
+
+    // Albümde imgB olsun ve aktif olsun
+    const testAlbum = {
+        id: 'alb_playlist_integration_test',
+        name: 'Entegrasyon Test Albümü',
+        mediaFiles: [imgB],
+        isActive: true,
+        schedule: {
+            mode: 'all',
+            dailyCount: 1,
+            rotationOrder: 'sequential',
+            activeRotationFiles: []
+        },
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+    };
+
+    const currentAlbums = albumService.loadAlbums();
+    const backupAlbums = [...currentAlbums];
+    albumService.saveAlbums([...currentAlbums, testAlbum]);
+
+    t.after(() => {
+        albumService.saveAlbums(backupAlbums);
+    });
+
+    // getActiveSelectedImages çağrısı hem ana akıştaki imgA'yı hem albümdeki imgB'yi içermeli
+    const combined = playlist.getActiveSelectedImages();
+    assert.strictEqual(combined.includes(imgA), true, 'imgA ana akıştan dahil edilmeli');
+    assert.strictEqual(combined.includes(imgB), true, 'imgB aktif albümden dahil edilmeli');
+
+    // Albüm pasife alındığında imgB listeden çıkmalı
+    albumService.updateAlbum(testAlbum.id, { isActive: false });
+    const withoutAlbum = playlist.getActiveSelectedImages();
+    assert.strictEqual(withoutAlbum.includes(imgA), true);
+    assert.strictEqual(withoutAlbum.includes(imgB), false);
+});

@@ -9,7 +9,8 @@ const state = require('../state');
 
 function sendCurrentBroadcastToClient(client) {
     if (state.isPlaybackPaused) return;
-    const currentFile = state.lastBroadcast.fileName || (state.selectedImageFiles.size > 0 ? [...state.selectedImageFiles][0] : null);
+    const activeList = playlist.getActiveSelectedImages();
+    const currentFile = state.lastBroadcast.fileName || (activeList.length > 0 ? activeList[0] : null);
     if (!currentFile) return;
 
     const filePath = path.join(cfg.IMAGES_DIR, currentFile);
@@ -46,9 +47,13 @@ function sendCurrentBroadcastToClient(client) {
 }
 
 function scheduleSlideshowRetry() {
-    if (state.isPlaybackPaused || state.isImagePinned || state.selectedImageFiles.size === 0) return;
+    const activeList = playlist.getActiveSelectedImages();
+    if (state.isPlaybackPaused || state.isImagePinned || activeList.length === 0) return;
     if (state.slideshowTimer) clearTimeout(state.slideshowTimer);
     state.slideshowTimer = setTimeout(slideshowTick, 5000);
+    if (state.slideshowTimer && typeof state.slideshowTimer.unref === 'function') {
+        state.slideshowTimer.unref();
+    }
 }
 
 function slideshowTick() {
@@ -60,7 +65,7 @@ function slideshowTick() {
         // Zamanlayıcı tek seferlik olduğundan erken çıkışlarda yeniden kurulmazsa slayt gösterisi kalıcı durur
         if (err || !files) return scheduleSlideshowRetry();
 
-        const imageFiles = media.listImageFiles(files).filter(fileName => state.selectedImageFiles.has(fileName));
+        const imageFiles = playlist.getActiveSelectedImages();
         if (imageFiles.length === 0) return scheduleSlideshowRetry();
 
         let selectedFile;
@@ -93,7 +98,8 @@ function restartSlideshowTimer() {
         clearInterval(state.slideshowTimer);
         state.slideshowTimer = null;
     }
-    if (state.isPlaybackPaused || state.isImagePinned || state.selectedImageFiles.size === 0) return;
+    const activeList = playlist.getActiveSelectedImages();
+    if (state.isPlaybackPaused || state.isImagePinned || activeList.length === 0) return;
 
     const currentFile = state.lastBroadcast.fileName;
     const durationSec = media.getMediaDuration(currentFile);
@@ -102,11 +108,15 @@ function restartSlideshowTimer() {
     state.slideshowTimer = setTimeout(() => {
         slideshowTick();
     }, waitMs);
+    if (state.slideshowTimer && typeof state.slideshowTimer.unref === 'function') {
+        state.slideshowTimer.unref();
+    }
 }
 
 // Belirtilen Resmi veya Videoyu Tüm Bağlı İstemcilere Gönderen Fonksiyon
 function broadcastImage(fileName) {
-    if (!state.selectedImageFiles.has(fileName)) return false;
+    const activeList = playlist.getActiveSelectedImages();
+    if (!activeList.includes(fileName)) return false;
 
     const filePath = path.join(cfg.IMAGES_DIR, fileName);
     if (!fs.existsSync(filePath)) return false;

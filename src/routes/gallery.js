@@ -39,7 +39,7 @@ router.get('/api/dashboard-stats', auth.requireAuth, (req, res) => {
         if (err) return res.status(500).json({ error: 'Galeri istatistikleri okunamadı.' });
         const images = media.listImageFiles(files);
         const availableImages = new Set(images);
-        const selectedImages = [...state.selectedImageFiles].filter(fileName => availableImages.has(fileName));
+        const selectedImages = playlist.getActiveSelectedImages();
         const latestImage = state.lastBroadcast.fileName && availableImages.has(state.lastBroadcast.fileName)
             ? state.lastBroadcast.fileName
             : null;

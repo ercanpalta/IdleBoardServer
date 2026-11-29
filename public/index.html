@@ -1977,6 +1977,469 @@
         @media (max-width: 380px) {
             .settings-summary-grid { grid-template-columns: minmax(0, 1fr); }
         }
+
+        /* Albüm ve Galeri Sekmeleri */
+        .gallery-tabs-nav {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 12px;
+        }
+        .gallery-tab-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 18px;
+            border-radius: 9px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            color: #475569;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .gallery-tab-item:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        .gallery-tab-item.active {
+            background: #0f172a;
+            color: #ffffff;
+            border-color: #0f172a;
+            box-shadow: 0 2px 4px rgba(15, 23, 42, 0.12);
+        }
+        .tab-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.08);
+            font-size: 11.5px;
+            font-weight: 700;
+        }
+        .gallery-tab-item.active .tab-pill {
+            background: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+        }
+
+        /* Albümler Araç Çubuğu ve Kart Izgarası */
+        .albums-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px 20px;
+            margin-bottom: 22px;
+        }
+        .albums-info-text {
+            margin: 0;
+            font-size: 13px;
+            color: #64748b;
+            line-height: 1.5;
+        }
+        .albums-toolbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .albums-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .album-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            transition: all 0.2s ease;
+        }
+        .album-card:hover {
+            box-shadow: 0 8px 20px -4px rgba(0,0,0,0.1);
+            transform: translateY(-2px);
+        }
+        .album-card-cover-wrap {
+            position: relative;
+            width: 100%;
+            height: 160px;
+            background: #0f172a;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .album-card-cover {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+        .album-card:hover .album-card-cover {
+            transform: scale(1.03);
+        }
+        .album-card-cover-empty {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            color: #94a3b8;
+            font-size: 12px;
+        }
+        .album-card-cover-empty .icon {
+            width: 36px;
+            height: 36px;
+            color: #64748b;
+        }
+        .album-card-badge-top {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 9px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        .album-badge-active {
+            background: rgba(16, 185, 129, 0.9);
+            color: #ffffff;
+        }
+        .album-badge-inactive {
+            background: rgba(100, 116, 139, 0.85);
+            color: #ffffff;
+        }
+        .album-card-body {
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex: 1;
+        }
+        .album-card-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.3;
+        }
+        .album-card-desc {
+            margin: 0;
+            font-size: 12.5px;
+            color: #64748b;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .album-card-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 4px;
+        }
+        .album-pill-mode {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: #eff6ff;
+            border: 1px solid #dbeafe;
+            color: #1e40af;
+            font-size: 11.5px;
+            font-weight: 600;
+        }
+        .album-pill-count {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            color: #475569;
+            font-size: 11.5px;
+            font-weight: 600;
+        }
+        .album-card-footer {
+            padding: 12px 18px;
+            border-top: 1px solid #f1f5f9;
+            background: #fafafa;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .album-card-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Basit Erişilebilir Toggle Switch */
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+            position: absolute;
+        }
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #cbd5e1;
+            transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            border-radius: 24px;
+        }
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            border-radius: 50%;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        }
+        .toggle-switch input:checked + .toggle-slider {
+            background-color: var(--color-primary);
+        }
+        .toggle-switch input:checked + .toggle-slider:before {
+            transform: translateX(20px);
+        }
+
+        /* Albüm Modal ve Medya Seçici */
+        .album-modal-dialog {
+            max-width: 660px;
+            width: 100%;
+        }
+        .album-modal-body {
+            max-height: calc(85vh - 140px);
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .album-form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .album-form-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+        }
+        .album-form-label .required {
+            color: var(--color-danger);
+        }
+        .album-form-input {
+            height: 38px;
+            padding: 0 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13.5px;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+            transition: all 0.15s ease;
+            box-sizing: border-box;
+        }
+        .album-form-input:focus {
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+        }
+        .album-settings-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .album-settings-header {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 8px;
+        }
+        .album-setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+        .album-setting-info {
+            display: flex;
+            flex-direction: column;
+        }
+        .album-setting-name {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #1e293b;
+        }
+        .album-setting-desc {
+            display: block;
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 1px;
+        }
+        .album-rotation-details {
+            background: #ffffff;
+            border: 1px dashed #cbd5e1;
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .album-media-picker-section {
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .album-media-picker-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .album-media-picker-title {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+        }
+        .album-media-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(95px, 1fr));
+            gap: 8px;
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 4px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border: 1px solid #f1f5f9;
+        }
+        .album-media-item {
+            position: relative;
+            aspect-ratio: 16 / 10;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 2px solid transparent;
+            cursor: pointer;
+            background: #0f172a;
+            transition: all 0.15s ease;
+        }
+        .album-media-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .album-media-item.is-selected {
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.35);
+        }
+        .album-media-checkbox {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            transition: all 0.15s ease;
+        }
+        .album-media-item.is-selected .album-media-checkbox {
+            background: var(--color-primary);
+            border-color: var(--color-primary);
+        }
+        .album-media-checkbox .icon {
+            width: 13px;
+            height: 13px;
+            opacity: 0;
+        }
+        .album-media-item.is-selected .album-media-checkbox .icon {
+            opacity: 1;
+        }
+        .album-media-badge-video {
+            position: absolute;
+            bottom: 4px;
+            left: 4px;
+            background: rgba(0, 0, 0, 0.75);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 4px;
+            border-radius: 4px;
+        }
+
+        /* Koyu Tema Uyumu (Albüm) */
+        html[data-theme="dark"] .gallery-tab-item { background: #0b1a20; border-color: #16323e; color: #94a3b8; }
+        html[data-theme="dark"] .gallery-tab-item:hover { background: #16323e; color: #f1f5f9; }
+        html[data-theme="dark"] .gallery-tab-item.active { background: #0891b2; color: #ffffff; border-color: #0891b2; }
+        html[data-theme="dark"] .albums-toolbar { background: #0b1a20; border-color: #16323e; }
+        html[data-theme="dark"] .albums-info-text { color: #94a3b8; }
+        html[data-theme="dark"] .album-card { background: #0b1a20; border-color: #16323e; }
+        html[data-theme="dark"] .album-card-title { color: #f1f5f9; }
+        html[data-theme="dark"] .album-card-desc { color: #94a3b8; }
+        html[data-theme="dark"] .album-pill-mode { background: rgba(8, 145, 178, 0.18); border-color: rgba(8, 145, 178, 0.35); color: #67e8f9; }
+        html[data-theme="dark"] .album-pill-count { background: #111c2e; border-color: #1e293b; color: #94a3b8; }
+        html[data-theme="dark"] .album-card-footer { background: #071318; border-top-color: #16323e; }
+        html[data-theme="dark"] .album-form-label { color: #cbd5e1; }
+        html[data-theme="dark"] .album-form-input { background: #071318; border-color: #1e293b; color: #f1f5f9; }
+        html[data-theme="dark"] .album-settings-card { background: #071318; border-color: #16323e; }
+        html[data-theme="dark"] .album-settings-header { border-bottom-color: #16323e; color: #f1f5f9; }
+        html[data-theme="dark"] .album-setting-name { color: #f1f5f9; }
+        html[data-theme="dark"] .album-setting-desc { color: #64748b; }
+        html[data-theme="dark"] .album-rotation-details { background: #0b1a20; border-color: #1e293b; }
+        html[data-theme="dark"] .album-media-picker-section { background: #071318; border-color: #16323e; }
+        html[data-theme="dark"] .album-media-grid { background: #0b1a20; border-color: #16323e; }
     </style>
 </head>
 <body>
@@ -2015,6 +2478,9 @@
         <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></symbol>
         <symbol id="icon-alert-triangle" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></symbol>
         <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></symbol>
+        <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"></path></symbol>
+        <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+        <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></symbol>
     </svg>
     <!-- 1. Giriş (Login) Ekranı -->
     <div id="loginSection" class="login-wrap">
@@ -2449,30 +2915,65 @@
             <div>
                 <p class="dashboard-eyebrow">IdleBoard İçerik Yönetimi</p>
                 <h1>Galeri Paneli</h1>
-                <p>Görsellerinizi ve videolarınızı yükleyin, istemcilere aktarılacak içerikleri yönetin.</p>
+                <p>Görsellerinizi, videolarınızı ve tematik albümlerinizi yönetin.</p>
             </div>
             <div class="dashboard-live">
                 <svg class="icon"><use href="#icon-image"></use></svg>
                 <span>Galeri Yönetimi</span>
             </div>
         </section>
-        <div class="upload-card" onclick="document.getElementById('fileInput').click()">
-            <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 600; color: #334155;"><svg class="icon"><use href="#icon-upload"></use></svg> Bir veya birden fazla görsel veya video seçip yükleyin</p>
-            <p style="margin: 0 0 12px 0; font-size: 12.5px; color: #64748b;">Desteklenen formatlar: JPG, PNG, WebP, MP4 (Maksimum 100 MB, videolar en fazla 60 saniye)</p>
-            <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.mp4,image/jpeg,image/png,image/webp,video/mp4" multiple onchange="uploadImage(event)" onclick="event.stopPropagation()">
-            <button id="uploadButton" class="btn" type="button" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">Görsel / Video Seç & Yükle</button>
-            <span id="uploadStatus" class="upload-status" role="status" aria-live="polite"></span>
-        </div>
-        <div class="gallery-toolbar">
-            <button class="btn btn-secondary" type="button" onclick="setAllGalleryImages(true)">Tümünü Seç</button>
-            <button class="btn-back" type="button" onclick="setAllGalleryImages(false)">Seçimi Temizle</button>
-            <button id="saveGallerySelectionButton" class="btn" type="button" onclick="saveGallerySelection()" hidden>
-                <svg class="icon"><use href="#icon-check"></use></svg>
-                <span>Seçimi Kaydet</span>
+
+        <!-- Galeri Sekmeleri: Tüm Medya vs Albümler -->
+        <div class="gallery-tabs-nav" role="tablist" aria-label="Galeri Görünümleri">
+            <button id="tabBtnAllMedia" class="gallery-tab-item active" type="button" role="tab" aria-selected="true" onclick="switchGalleryTab('allMedia')">
+                <svg class="icon"><use href="#icon-image"></use></svg>
+                <span>Tüm Medya</span>
+                <span id="tabBadgeAllMedia" class="tab-pill">0</span>
             </button>
-            <span id="galleryStatus" class="gallery-status" role="status" aria-live="polite"></span>
+            <button id="tabBtnAlbums" class="gallery-tab-item" type="button" role="tab" aria-selected="false" onclick="switchGalleryTab('albums')">
+                <svg class="icon"><use href="#icon-folder"></use></svg>
+                <span>Albümler</span>
+                <span id="tabBadgeAlbums" class="tab-pill">0</span>
+            </button>
         </div>
-        <div class="grid" id="imageGrid"></div>
+
+        <!-- 1. Sekme: Tüm Medya Görünümü -->
+        <div id="galleryAllMediaTab" class="gallery-tab-content active">
+            <div class="upload-card" onclick="document.getElementById('fileInput').click()">
+                <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 600; color: #334155;"><svg class="icon"><use href="#icon-upload"></use></svg> Bir veya birden fazla görsel veya video seçip yükleyin</p>
+                <p style="margin: 0 0 12px 0; font-size: 12.5px; color: #64748b;">Desteklenen formatlar: JPG, PNG, WebP, MP4 (Maksimum 100 MB, videolar en fazla 60 saniye)</p>
+                <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.mp4,image/jpeg,image/png,image/webp,video/mp4" multiple onchange="uploadImage(event)" onclick="event.stopPropagation()">
+                <button id="uploadButton" class="btn" type="button" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">Görsel / Video Seç & Yükle</button>
+                <span id="uploadStatus" class="upload-status" role="status" aria-live="polite"></span>
+            </div>
+            <div class="gallery-toolbar">
+                <button class="btn btn-secondary" type="button" onclick="setAllGalleryImages(true)">Tümünü Seç</button>
+                <button class="btn-back" type="button" onclick="setAllGalleryImages(false)">Seçimi Temizle</button>
+                <button id="saveGallerySelectionButton" class="btn" type="button" onclick="saveGallerySelection()" hidden>
+                    <svg class="icon"><use href="#icon-check"></use></svg>
+                    <span>Seçimi Kaydet</span>
+                </button>
+                <span id="galleryStatus" class="gallery-status" role="status" aria-live="polite"></span>
+            </div>
+            <div class="grid" id="imageGrid"></div>
+        </div>
+
+        <!-- 2. Sekme: Albümler Görünümü -->
+        <div id="galleryAlbumsTab" class="gallery-tab-content" style="display: none;">
+            <div class="albums-toolbar">
+                <div class="albums-toolbar-info">
+                    <p class="albums-info-text">Albümler ana akış ile birlikte yayınlanır. Her albümün yayın modunu (Tümünü veya Günlük Rotasyon) ve sıralamasını bağımsız belirleyebilirsiniz.</p>
+                </div>
+                <div class="albums-toolbar-actions">
+                    <button class="btn btn-primary" type="button" onclick="openCreateAlbumModal()">
+                        <svg class="icon"><use href="#icon-plus"></use></svg>
+                        <span>Yeni Albüm Oluştur</span>
+                    </button>
+                    <span id="albumsStatus" class="gallery-status" role="status" aria-live="polite"></span>
+                </div>
+            </div>
+            <div class="albums-grid" id="albumsGrid"></div>
+        </div>
     </div>
 
     <div id="settingsSection" class="dashboard-view" style="display: none;">
@@ -3010,6 +3511,138 @@
                 <button type="button" class="btn btn-primary" id="btnExecuteStreamPin">
                     <svg class="icon"><use href="#icon-check"></use></svg>
                     <span id="btnExecuteStreamPinText">Pini Kaldır ve İlerle</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Albüm Oluştur / Düzenle Modal Penceresi -->
+    <div id="albumModal" class="modal-backdrop" style="display: none;" onclick="handleAlbumModalBackdropClick(event)">
+        <div class="modal-dialog album-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="albumModalTitle">
+            <div class="modal-header">
+                <div class="modal-icon-badge" style="background: #eff6ff; color: #2563eb; border-color: #bfdbfe;">
+                    <svg class="icon"><use href="#icon-folder"></use></svg>
+                </div>
+                <div class="modal-header-copy">
+                    <h2 id="albumModalTitle">Yeni Albüm Oluştur</h2>
+                    <p class="modal-subtitle">Albüm detaylarını, yayın modunu ve medyalarını yapılandırın.</p>
+                </div>
+                <button class="btn-modal-close" type="button" onclick="closeAlbumModal()" aria-label="Kapat">
+                    <svg class="icon"><use href="#icon-minus-circle"></use></svg>
+                </button>
+            </div>
+            <div class="modal-body album-modal-body">
+                <input type="hidden" id="albumModalId" value="">
+
+                <!-- Albüm Adı & Açıklaması -->
+                <div class="album-form-group">
+                    <label class="album-form-label" for="albumModalName">Albüm Adı <span class="required">*</span></label>
+                    <input type="text" id="albumModalName" class="album-form-input" placeholder="Örn: İş Güvenliği Duyuruları, Ayın Elemanları..." maxlength="100">
+                </div>
+
+                <div class="album-form-group">
+                    <label class="album-form-label" for="albumModalDesc">Açıklama (İsteğe Bağlı)</label>
+                    <input type="text" id="albumModalDesc" class="album-form-input" placeholder="Kısa açıklama veya not..." maxlength="500">
+                </div>
+
+                <!-- Yayın Durumu ve Mod Ayarları -->
+                <div class="album-settings-card">
+                    <div class="album-settings-header">
+                        <svg class="icon"><use href="#icon-radio"></use></svg>
+                        <span>Yayın ve Rotasyon Ayarları</span>
+                    </div>
+
+                    <!-- Yayın Durumu (Aktif/Pasif) -->
+                    <div class="album-setting-row">
+                        <div class="album-setting-info">
+                            <span class="album-setting-name">Albüm Yayın Durumu</span>
+                            <span class="album-setting-desc">Albüm içeriğinin ana akışta gösterilmesini sağlar.</span>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="albumModalIsActive" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+
+                    <!-- Yayın Modu Seçimi -->
+                    <div class="album-setting-row" style="flex-direction: column; align-items: flex-start; gap: 8px;">
+                        <div class="album-setting-info">
+                            <span class="album-setting-name">Yayın Modu</span>
+                            <span class="album-setting-desc">Medyaların ana akışa nasıl dahil edileceğini seçin.</span>
+                        </div>
+                        <div class="theme-options album-mode-options" role="radiogroup">
+                            <label class="theme-option">
+                                <input type="radio" name="albumModalMode" value="all" checked onchange="toggleAlbumModeFields()">
+                                <span>Tümünü Yayınla</span>
+                            </label>
+                            <label class="theme-option">
+                                <input type="radio" name="albumModalMode" value="daily_rotation" onchange="toggleAlbumModeFields()">
+                                <span>Günlük Rotasyon</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Günlük Rotasyon Detayları (Sadece daily_rotation modunda görünür) -->
+                    <div id="albumDailyRotationFields" class="album-rotation-details" style="display: none;">
+                        <div class="album-setting-row">
+                            <div class="album-setting-info">
+                                <span class="album-setting-name">Günlük Gösterilecek Medya Adedi</span>
+                                <span class="album-setting-desc">Her gün bu albümden ana akışa kaç adet medya eklensin?</span>
+                            </div>
+                            <div class="stepper-capsule">
+                                <button type="button" class="stepper-btn" onclick="adjustAlbumDailyCount(-1)">−</button>
+                                <div class="stepper-display-wrap">
+                                    <span id="albumDailyCountDisplay" class="stepper-display">1 Medya</span>
+                                    <input type="number" id="albumModalDailyCount" value="1" min="1" max="50" style="display: none;">
+                                </div>
+                                <button type="button" class="stepper-btn" onclick="adjustAlbumDailyCount(1)">+</button>
+                            </div>
+                        </div>
+
+                        <div class="album-setting-row" style="flex-direction: column; align-items: flex-start; gap: 8px; border-bottom: none; margin-bottom: 0; padding-bottom: 0;">
+                            <div class="album-setting-info">
+                                <span class="album-setting-name">Rotasyon Sıralama Şekli</span>
+                                <span class="album-setting-desc">Günlük içeriklerin sırayla mı yoksa rastgele mi seçileceğini belirleyin.</span>
+                            </div>
+                            <div class="theme-options album-order-options" role="radiogroup">
+                                <label class="theme-option">
+                                    <input type="radio" name="albumModalRotationOrder" value="sequential" checked>
+                                    <span>Sıralı (Ardışık)</span>
+                                </label>
+                                <label class="theme-option">
+                                    <input type="radio" name="albumModalRotationOrder" value="random">
+                                    <span>Rastgele Seçim</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Albüm Medyaları Seçici -->
+                <div class="album-media-picker-section">
+                    <div class="album-media-picker-header">
+                        <div class="album-media-picker-title">
+                            <svg class="icon"><use href="#icon-image"></use></svg>
+                            <span>Albüme Dahil Edilecek Medyalar</span>
+                            <span id="albumSelectedCountBadge" class="tab-pill">0 Seçili</span>
+                        </div>
+                        <div class="album-media-picker-actions">
+                            <button class="btn btn-sm btn-secondary" type="button" onclick="selectAllAlbumMedia(true)">Tümünü Seç</button>
+                            <button class="btn-sm btn-back" type="button" onclick="selectAllAlbumMedia(false)">Temizle</button>
+                        </div>
+                    </div>
+                    <div id="albumMediaPickerGrid" class="album-media-grid">
+                        <!-- Galeri medyaları dinamik olarak listelenir -->
+                    </div>
+                </div>
+
+                <div id="albumModalError" class="reset-modal-error" style="display: none;"></div>
+            </div>
+            <div class="modal-footer" style="border-radius: 0 0 16px 16px;">
+                <button class="btn btn-secondary" type="button" onclick="closeAlbumModal()">Vazgeç</button>
+                <button id="btnSaveAlbum" class="btn btn-primary" type="button" onclick="saveAlbumForm()">
+                    <svg class="icon"><use href="#icon-check"></use></svg>
+                    <span>Albümü Kaydet</span>
                 </button>
             </div>
         </div>
@@ -4517,6 +5150,10 @@
                 galleryDirty = Boolean(previousSelection);
                 renderGallery(currentSelection);
                 updateGallerySelectionStatus();
+
+                const badgeAllMedia = document.getElementById('tabBadgeAllMedia');
+                if (badgeAllMedia) badgeAllMedia.innerText = galleryImages.length;
+                loadAlbumsList();
             } catch (err) {
                 console.error('Resim galerisi yüklenemedi:', err);
                 document.getElementById('galleryStatus').innerText = 'Galeri yüklenemedi.';
@@ -4691,6 +5328,414 @@
                 saveButton.disabled = true;
             } catch (err) {
                 status.innerText = 'Sunucuya bağlanılamadı.';
+            }
+        }
+
+        // ==========================================
+        // ALBÜM YÖNETİMİ VE GALERİ SEKMELERİ
+        // ==========================================
+        let allAlbums = [];
+        let currentAlbumModalMedia = new Set();
+        let currentGalleryTab = 'allMedia';
+
+        function isVideoExtension(fileName) {
+            return Boolean(fileName && fileName.toLowerCase().endsWith('.mp4'));
+        }
+
+        function switchGalleryTab(tabName) {
+            currentGalleryTab = tabName;
+            const tabAllMedia = document.getElementById('galleryAllMediaTab');
+            const tabAlbums = document.getElementById('galleryAlbumsTab');
+            const btnAllMedia = document.getElementById('tabBtnAllMedia');
+            const btnAlbums = document.getElementById('tabBtnAlbums');
+
+            if (tabName === 'albums') {
+                if (tabAllMedia) tabAllMedia.style.display = 'none';
+                if (tabAlbums) tabAlbums.style.display = 'block';
+                if (btnAllMedia) {
+                    btnAllMedia.classList.remove('active');
+                    btnAllMedia.setAttribute('aria-selected', 'false');
+                }
+                if (btnAlbums) {
+                    btnAlbums.classList.add('active');
+                    btnAlbums.setAttribute('aria-selected', 'true');
+                }
+                loadAlbumsList();
+            } else {
+                if (tabAllMedia) tabAllMedia.style.display = 'block';
+                if (tabAlbums) tabAlbums.style.display = 'none';
+                if (btnAllMedia) {
+                    btnAllMedia.classList.add('active');
+                    btnAllMedia.setAttribute('aria-selected', 'true');
+                }
+                if (btnAlbums) {
+                    btnAlbums.classList.remove('active');
+                    btnAlbums.setAttribute('aria-selected', 'false');
+                }
+            }
+        }
+
+        async function loadAlbumsList() {
+            try {
+                const res = await fetch('/api/albums', { headers: getAuthHeaders() });
+                if (handleApiError(res)) return;
+                const data = await res.json();
+                if (data && data.success && Array.isArray(data.albums)) {
+                    allAlbums = data.albums;
+                    const badge = document.getElementById('tabBadgeAlbums');
+                    if (badge) badge.innerText = allAlbums.length;
+                    renderAlbumsGrid();
+                }
+            } catch (err) {
+                console.error('Albümler yüklenemedi:', err);
+            }
+        }
+
+        function renderAlbumsGrid() {
+            const grid = document.getElementById('albumsGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            if (allAlbums.length === 0) {
+                grid.innerHTML = `
+                    <div class="empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
+                        <span class="empty-state-icon" aria-hidden="true">
+                            <svg class="icon"><use href="#icon-folder"></use></svg>
+                        </span>
+                        <h3>Henüz oluşturulmuş albüm bulunmuyor</h3>
+                        <p>İçeriklerinizi tematik olarak gruplamak ve günlük rotasyonla yayınlamak için ilk albümünüzü oluşturun.</p>
+                        <button class="btn btn-primary" type="button" onclick="openCreateAlbumModal()">
+                            <svg class="icon"><use href="#icon-plus"></use></svg> Yeni Albüm Oluştur
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            allAlbums.forEach(album => {
+                const card = document.createElement('article');
+                card.className = 'album-card';
+                card.id = `album-card-${album.id}`;
+
+                const coverSrc = album.coverImage
+                    ? `/thumbnails/${encodeURIComponent(album.coverImage)}`
+                    : '';
+
+                const isVid = album.coverImage && isVideoExtension(album.coverImage);
+                const isDaily = album.schedule && album.schedule.mode === 'daily_rotation';
+                const dailyCount = (album.schedule && album.schedule.dailyCount) || 1;
+                const isSeq = !album.schedule || album.schedule.rotationOrder !== 'random';
+                const orderText = isSeq ? 'Sıralı' : 'Rastgele';
+                const modeLabel = isDaily ? `Günlük: ${dailyCount} Medya (${orderText})` : 'Tümünü Yayınla';
+
+                card.innerHTML = `
+                    <div class="album-card-cover-wrap">
+                        ${album.coverImage ? `
+                            <img class="album-card-cover" src="${coverSrc}" alt="${escapeHtml(album.name)}" onerror="this.parentElement.innerHTML='<div class=\\'album-card-cover-empty\\'><svg class=\\'icon\\'><use href=\\'#icon-image\\'/></svg><span>Önizleme yok</span></div>'">
+                            ${isVid ? '<span class="album-media-badge-video">▶ Video</span>' : ''}
+                        ` : `
+                            <div class="album-card-cover-empty">
+                                <svg class="icon"><use href="#icon-folder"></use></svg>
+                                <span>Henüz medya eklenmedi</span>
+                            </div>
+                        `}
+                        <span class="album-card-badge-top ${album.isActive ? 'album-badge-active' : 'album-badge-inactive'}">
+                            ${album.isActive ? '● Yayında' : '○ Kapalı'}
+                        </span>
+                    </div>
+                    <div class="album-card-body">
+                        <h3 class="album-card-title">${escapeHtml(album.name)}</h3>
+                        ${album.description ? `<p class="album-card-desc">${escapeHtml(album.description)}</p>` : ''}
+                        <div class="album-card-pills">
+                            <span class="album-pill-mode" title="Yayınlama biçimi">
+                                <svg class="icon" style="width: 12px; height: 12px;"><use href="#icon-radio"></use></svg>
+                                ${modeLabel}
+                            </span>
+                            <span class="album-pill-count" title="Toplam medya adedi">
+                                <svg class="icon" style="width: 12px; height: 12px;"><use href="#icon-image"></use></svg>
+                                ${album.totalMedia || 0} Medya ${album.isActive && isDaily ? `(${album.activeMediaCount || 0} aktif)` : ''}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="album-card-footer">
+                        <label class="toggle-switch" title="Albüm yayınını aç/kapat">
+                            <input type="checkbox" ${album.isActive ? 'checked' : ''} onchange="toggleAlbumActiveStatus('${album.id}', this)">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <div class="album-card-actions">
+                            <button class="btn btn-sm btn-secondary" type="button" onclick="openEditAlbumModal('${album.id}')">
+                                <svg class="icon" style="width: 13px; height: 13px;"><use href="#icon-edit"></use></svg>
+                                <span>Düzenle</span>
+                            </button>
+                            <button class="btn btn-sm btn-back" type="button" onclick="deleteAlbumPrompt('${album.id}')" title="Albümü sil">
+                                <svg class="icon" style="width: 13px; height: 13px;"><use href="#icon-trash"></use></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function openCreateAlbumModal() {
+            document.getElementById('albumModalTitle').innerText = 'Yeni Albüm Oluştur';
+            document.getElementById('albumModalId').value = '';
+            document.getElementById('albumModalName').value = '';
+            document.getElementById('albumModalDesc').value = '';
+            document.getElementById('albumModalIsActive').checked = true;
+
+            const modeAll = document.querySelector('input[name="albumModalMode"][value="all"]');
+            if (modeAll) modeAll.checked = true;
+            document.getElementById('albumModalDailyCount').value = 1;
+            document.getElementById('albumDailyCountDisplay').innerText = '1 Medya';
+
+            const seqOrder = document.querySelector('input[name="albumModalRotationOrder"][value="sequential"]');
+            if (seqOrder) seqOrder.checked = true;
+
+            document.getElementById('albumDailyRotationFields').style.display = 'none';
+            document.getElementById('albumModalError').style.display = 'none';
+
+            currentAlbumModalMedia.clear();
+            renderAlbumMediaPicker();
+            openModalElement('albumModal');
+        }
+
+        function openEditAlbumModal(albumId) {
+            const album = allAlbums.find(a => a.id === albumId);
+            if (!album) return;
+
+            document.getElementById('albumModalTitle').innerText = 'Albümü Düzenle';
+            document.getElementById('albumModalId').value = album.id;
+            document.getElementById('albumModalName').value = album.name || '';
+            document.getElementById('albumModalDesc').value = album.description || '';
+            document.getElementById('albumModalIsActive').checked = Boolean(album.isActive);
+
+            const isDaily = album.schedule && album.schedule.mode === 'daily_rotation';
+            const modeInput = document.querySelector(`input[name="albumModalMode"][value="${isDaily ? 'daily_rotation' : 'all'}"]`);
+            if (modeInput) modeInput.checked = true;
+
+            const dailyCount = (album.schedule && album.schedule.dailyCount) || 1;
+            document.getElementById('albumModalDailyCount').value = dailyCount;
+            document.getElementById('albumDailyCountDisplay').innerText = `${dailyCount} Medya`;
+
+            const order = (album.schedule && album.schedule.rotationOrder) === 'random' ? 'random' : 'sequential';
+            const orderInput = document.querySelector(`input[name="albumModalRotationOrder"][value="${order}"]`);
+            if (orderInput) orderInput.checked = true;
+
+            document.getElementById('albumDailyRotationFields').style.display = isDaily ? 'flex' : 'none';
+            document.getElementById('albumModalError').style.display = 'none';
+
+            currentAlbumModalMedia = new Set(Array.isArray(album.mediaFiles) ? album.mediaFiles : []);
+            renderAlbumMediaPicker();
+            openModalElement('albumModal');
+        }
+
+        function closeAlbumModal() {
+            closeModalElement('albumModal');
+        }
+
+        function handleAlbumModalBackdropClick(event) {
+            if (event.target === document.getElementById('albumModal')) {
+                closeAlbumModal();
+            }
+        }
+
+        function openModalElement(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            modal.style.display = 'flex';
+            requestAnimationFrame(() => {
+                modal.classList.add('is-open');
+            });
+        }
+
+        function closeModalElement(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            modal.classList.remove('is-open');
+            setTimeout(() => {
+                modal.style.display = 'none';
+            }, 200);
+        }
+
+        function toggleAlbumModeFields() {
+            const mode = document.querySelector('input[name="albumModalMode"]:checked');
+            const fields = document.getElementById('albumDailyRotationFields');
+            if (fields) {
+                fields.style.display = (mode && mode.value === 'daily_rotation') ? 'flex' : 'none';
+            }
+        }
+
+        function adjustAlbumDailyCount(delta) {
+            const input = document.getElementById('albumModalDailyCount');
+            const display = document.getElementById('albumDailyCountDisplay');
+            let val = parseInt(input.value, 10) || 1;
+            val = Math.max(1, Math.min(50, val + delta));
+            input.value = val;
+            if (display) display.innerText = `${val} Medya`;
+        }
+
+        function renderAlbumMediaPicker() {
+            const grid = document.getElementById('albumMediaPickerGrid');
+            const countBadge = document.getElementById('albumSelectedCountBadge');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            if (countBadge) {
+                countBadge.innerText = `${currentAlbumModalMedia.size} Seçili`;
+            }
+
+            if (!Array.isArray(galleryImages) || galleryImages.length === 0) {
+                grid.innerHTML = `<div style="grid-column: 1 / -1; padding: 20px; text-align: center; color: #64748b; font-size: 12.5px;">Galeride henüz görsel veya video bulunmuyor.</div>`;
+                return;
+            }
+
+            galleryImages.forEach(fileName => {
+                const item = document.createElement('div');
+                const isSelected = currentAlbumModalMedia.has(fileName);
+                item.className = `album-media-item ${isSelected ? 'is-selected' : ''}`;
+                item.title = fileName;
+                item.onclick = () => toggleAlbumMediaSelection(fileName);
+
+                const isVid = isVideoExtension(fileName);
+                const thumbSrc = `/thumbnails/${encodeURIComponent(fileName)}`;
+
+                item.innerHTML = `
+                    <img src="${thumbSrc}" alt="${escapeHtml(fileName)}" loading="lazy">
+                    <div class="album-media-checkbox">
+                        <svg class="icon"><use href="#icon-check"></use></svg>
+                    </div>
+                    ${isVid ? '<span class="album-media-badge-video">▶</span>' : ''}
+                `;
+                grid.appendChild(item);
+            });
+        }
+
+        function toggleAlbumMediaSelection(fileName) {
+            if (currentAlbumModalMedia.has(fileName)) {
+                currentAlbumModalMedia.delete(fileName);
+            } else {
+                currentAlbumModalMedia.add(fileName);
+            }
+            renderAlbumMediaPicker();
+        }
+
+        function selectAllAlbumMedia(selectAll) {
+            if (selectAll) {
+                currentAlbumModalMedia = new Set(galleryImages);
+            } else {
+                currentAlbumModalMedia.clear();
+            }
+            renderAlbumMediaPicker();
+        }
+
+        async function saveAlbumForm() {
+            const id = document.getElementById('albumModalId').value;
+            const name = document.getElementById('albumModalName').value.trim();
+            const description = document.getElementById('albumModalDesc').value.trim();
+            const isActive = document.getElementById('albumModalIsActive').checked;
+            const modeInput = document.querySelector('input[name="albumModalMode"]:checked');
+            const mode = modeInput ? modeInput.value : 'all';
+            const dailyCount = parseInt(document.getElementById('albumModalDailyCount').value, 10) || 1;
+            const orderInput = document.querySelector('input[name="albumModalRotationOrder"]:checked');
+            const rotationOrder = orderInput ? orderInput.value : 'sequential';
+            const errorEl = document.getElementById('albumModalError');
+            const btnSave = document.getElementById('btnSaveAlbum');
+
+            if (!name) {
+                errorEl.style.display = 'block';
+                errorEl.innerText = 'Lütfen bir albüm adı girin.';
+                return;
+            }
+
+            errorEl.style.display = 'none';
+            btnSave.disabled = true;
+
+            const payload = {
+                name,
+                description,
+                isActive,
+                mediaFiles: Array.from(currentAlbumModalMedia),
+                schedule: {
+                    mode,
+                    dailyCount,
+                    rotationOrder
+                }
+            };
+
+            try {
+                const url = id ? `/api/albums/${encodeURIComponent(id)}` : '/api/albums';
+                const method = id ? 'PUT' : 'POST';
+                const res = await fetch(url, {
+                    method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...getAuthHeaders()
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (handleApiError(res)) return;
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    errorEl.style.display = 'block';
+                    errorEl.innerText = data.error || 'Albüm kaydedilemedi.';
+                    return;
+                }
+
+                closeAlbumModal();
+                loadAlbumsList();
+                loadDashboardStats();
+            } catch (err) {
+                errorEl.style.display = 'block';
+                errorEl.innerText = 'Sunucuya bağlanılamadı: ' + err.message;
+            } finally {
+                btnSave.disabled = false;
+            }
+        }
+
+        async function toggleAlbumActiveStatus(albumId, checkboxEl) {
+            try {
+                const res = await fetch(`/api/albums/${encodeURIComponent(albumId)}/toggle`, {
+                    method: 'POST',
+                    headers: getAuthHeaders()
+                });
+                if (handleApiError(res)) return;
+                const data = await res.json();
+                if (data && data.success) {
+                    loadAlbumsList();
+                    loadDashboardStats();
+                } else if (checkboxEl) {
+                    checkboxEl.checked = !checkboxEl.checked;
+                }
+            } catch (err) {
+                console.error('Albüm durumu değiştirilemedi:', err);
+                if (checkboxEl) checkboxEl.checked = !checkboxEl.checked;
+            }
+        }
+
+        async function deleteAlbumPrompt(albumId) {
+            const album = allAlbums.find(a => a.id === albumId);
+            const albumName = album ? album.name : 'Bu albümü';
+            if (!confirm(`"${albumName}" albümünü silmek istediğinize emin misiniz? (Medya dosyaları galeride korunur)`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/albums/${encodeURIComponent(albumId)}`, {
+                    method: 'DELETE',
+                    headers: getAuthHeaders()
+                });
+                if (handleApiError(res)) return;
+                const data = await res.json();
+                if (data && data.success) {
+                    loadAlbumsList();
+                    loadDashboardStats();
+                } else {
+                    alert(data.error || 'Albüm silinemedi.');
+                }
+            } catch (err) {
+                alert('Sunucuya bağlanılamadı.');
             }
         }
 
@@ -7023,6 +8068,9 @@
                         loadDashboardStats();
                         if (document.getElementById('streamSection').style.display === 'block') {
                             loadStreamStatus();
+                        }
+                        if (currentGalleryTab === 'albums' && document.getElementById('gallerySection').style.display === 'block') {
+                            loadAlbumsList();
                         }
                     }
                 } catch (e) {

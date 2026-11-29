@@ -47,6 +47,8 @@ for (const item of legacyFilesToMigrate) {
 
 const SELECTED_IMAGES_FILE = path.join(DATA_DIR, 'selected-images.json');
 
+const ALBUMS_FILE = path.join(DATA_DIR, 'albums.json');
+
 const SETTINGS_FILE = path.join(DATA_DIR, 'server-settings.json');
 
 const ACTIVITY_LOG_FILE = path.join(DATA_DIR, 'activity-log.json');
@@ -81,6 +83,7 @@ module.exports = {
     DATA_DIR,
     legacyFilesToMigrate,
     SELECTED_IMAGES_FILE,
+    ALBUMS_FILE,
     SETTINGS_FILE,
     ACTIVITY_LOG_FILE,
     serverStartedAt,

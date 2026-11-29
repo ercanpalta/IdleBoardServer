@@ -285,6 +285,10 @@ router.delete('/api/images/:name', auth.requireAuth, (req, res) => {
         if (state.selectedImageFiles.has(req.params.name)) {
             playlist.saveSelectedImages([...state.selectedImageFiles].filter(fileName => fileName !== req.params.name));
         }
+        try {
+            const album = require('../services/album');
+            album.removeMediaFromAllAlbums(req.params.name);
+        } catch (e) {}
         activity.logActivity('delete', 'Görsel silindi', req.params.name);
         return res.json({ success: true });
     }

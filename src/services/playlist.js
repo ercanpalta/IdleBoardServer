@@ -7,8 +7,37 @@ const slideshow = require('../services/slideshow');
 const state = require('../state');
 
 function getActiveSelectedImages() {
-    const imageFiles = media.listImageFiles(fs.readdirSync(cfg.IMAGES_DIR));
-    return imageFiles.filter(fileName => state.selectedImageFiles.has(fileName));
+    let imageFiles;
+    try {
+        imageFiles = media.listImageFiles(fs.readdirSync(cfg.IMAGES_DIR));
+    } catch (e) {
+        return [];
+    }
+    const availableSet = new Set(imageFiles);
+
+    // Ana akışta seçili görseller
+    const mainStreamFiles = imageFiles.filter(fileName => state.selectedImageFiles.has(fileName));
+
+    // Aktif albümlerden gelen görseller (günlük rotasyon veya tümü)
+    let albumFiles = [];
+    try {
+        const album = require('./album');
+        albumFiles = album.getActiveAlbumMediaFiles();
+    } catch (e) {
+        albumFiles = [];
+    }
+
+    const combined = [...mainStreamFiles];
+    const combinedSet = new Set(mainStreamFiles);
+
+    for (const f of albumFiles) {
+        if (availableSet.has(f) && !combinedSet.has(f)) {
+            combined.push(f);
+            combinedSet.add(f);
+        }
+    }
+
+    return combined;
 }
 
 function getNextMediaFile(currentFile) {
@@ -116,6 +145,7 @@ function saveSelectedImages(imageFiles) {
 
 Object.assign(module.exports, {
     advanceSlide,
+    broadcastActiveImages,
     buildNextMediaPayload,
     getActiveSelectedImages,
     loadSelectedImages,

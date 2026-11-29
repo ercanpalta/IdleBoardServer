@@ -53,6 +53,9 @@ function flushActivityLog() {
 function scheduleActivitySave() {
     if (saveTimer) return;
     saveTimer = setTimeout(flushActivityLog, 1000);
+    if (saveTimer && typeof saveTimer.unref === 'function') {
+        saveTimer.unref();
+    }
     saveTimer.unref();
 }
 

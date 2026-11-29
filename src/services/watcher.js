@@ -62,6 +62,10 @@ function startWatcher() {
                     console.error('[⚠️ Galeri seçimi kaydedilemedi]:', error);
                 }
             }
+            try {
+                const album = require('./album');
+                album.removeMediaFromAllAlbums(fileName);
+            } catch (e) {}
 
             // Web paneli galerisini anında güncellemesi için bilgilendir
             broadcast.broadcastToAll({

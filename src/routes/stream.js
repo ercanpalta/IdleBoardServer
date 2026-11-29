@@ -19,7 +19,7 @@ router.get('/api/stream/status', auth.requireAuth, (req, res) => {
         if (err) return res.status(500).json({ error: 'Galeri okunamadı.' });
         const images = media.listImageFiles(files);
         const availableImages = new Set(images);
-        const selectedList = images.filter(fileName => state.selectedImageFiles.has(fileName));
+        const selectedList = playlist.getActiveSelectedImages();
         const activeImage = state.lastBroadcast.fileName && availableImages.has(state.lastBroadcast.fileName)
             ? state.lastBroadcast.fileName
             : (selectedList.length > 0 ? selectedList[0] : null);
