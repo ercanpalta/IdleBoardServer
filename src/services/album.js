@@ -539,12 +539,63 @@ function getActiveAlbumMediaFiles() {
     return activeList;
 }
 
+function deselectMediaFromActiveAlbums(fileNames) {
+    if (!cachedAlbums) loadAlbums();
+    const removeSet = new Set(Array.isArray(fileNames) ? fileNames : []);
+    if (removeSet.size === 0) return false;
+
+    let changed = false;
+    for (const album of cachedAlbums) {
+        if (!album.isActive) continue;
+
+        if (album.schedule && album.schedule.mode === 'daily_rotation') {
+            const activeRot = Array.isArray(album.schedule.activeRotationFiles) ? album.schedule.activeRotationFiles : [];
+            const remaining = activeRot.filter(f => !removeSet.has(f));
+            if (remaining.length !== activeRot.length) {
+                if (remaining.length === 0) {
+                    album.isActive = false;
+                } else {
+                    album.schedule.activeRotationFiles = remaining;
+                }
+                album.updatedAt = new Date().toISOString();
+                changed = true;
+            }
+        } else if (Array.isArray(album.selectedMediaFiles)) {
+            const remaining = album.selectedMediaFiles.filter(f => !removeSet.has(f));
+            if (remaining.length !== album.selectedMediaFiles.length) {
+                album.selectedMediaFiles = remaining;
+                if (remaining.length === 0) {
+                    album.isActive = false;
+                }
+                album.updatedAt = new Date().toISOString();
+                changed = true;
+            }
+        } else {
+            const mediaList = Array.isArray(album.mediaFiles) ? album.mediaFiles : [];
+            if (mediaList.some(f => removeSet.has(f))) {
+                album.selectedMediaFiles = mediaList.filter(f => !removeSet.has(f));
+                if (album.selectedMediaFiles.length === 0) {
+                    album.isActive = false;
+                }
+                album.updatedAt = new Date().toISOString();
+                changed = true;
+            }
+        }
+    }
+
+    if (changed) {
+        saveAlbums(cachedAlbums);
+    }
+    return changed;
+}
+
 module.exports = {
     addMediaToAlbum,
     checkAndRefreshDailyRotations,
     computeDailyRotation,
     createAlbum,
     deleteAlbum,
+    deselectMediaFromActiveAlbums,
     getActiveAlbumMediaFiles,
     getAlbum,
     getAlbums,

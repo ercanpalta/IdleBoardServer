@@ -4332,6 +4332,11 @@
         let debounceTimer = null;
         let galleryImages = [];
         let savedSelection = new Set();
+        let activeAlbumImages = new Set();
+
+        function getEffectiveGallerySelection() {
+            return new Set([...savedSelection, ...activeAlbumImages]);
+        }
         let galleryDirty = false;
         let dashboardRefreshTimer = null;
         let uploadStatusTimer = null;
@@ -5789,11 +5794,13 @@
 
                 const data = await res.json();
                 galleryImages = data.images;
-                savedSelection = new Set(data.selectedImages);
+                savedSelection = new Set(data.selectedImages || []);
+                activeAlbumImages = new Set(Array.isArray(data.albumActiveImages) ? data.albumActiveImages : []);
                 window.galleryMetadata = data.metadata || {};
+                const effectiveSelection = getEffectiveGallerySelection();
                 const currentSelection = previousSelection
                     ? new Set([...previousSelection].filter(fileName => galleryImages.includes(fileName)))
-                    : savedSelection;
+                    : effectiveSelection;
                 galleryDirty = Boolean(previousSelection);
                 renderGallery(currentSelection);
                 updateGallerySelectionStatus();
@@ -5933,8 +5940,9 @@
         function updateGallerySelectionStatus() {
             const selectedImages = getSelectedGalleryImages();
             const selectedSet = new Set(selectedImages);
-            galleryDirty = selectedSet.size !== savedSelection.size
-                || [...selectedSet].some(fileName => !savedSelection.has(fileName));
+            const effectiveSaved = getEffectiveGallerySelection();
+            galleryDirty = selectedSet.size !== effectiveSaved.size
+                || [...selectedSet].some(fileName => !effectiveSaved.has(fileName));
             const status = document.getElementById('galleryStatus');
             status.innerText = `${selectedImages.length} / ${galleryImages.length} görsel seçili`
                 + (galleryDirty ? ' · Kaydedilmemiş değişiklikler' : '');
@@ -5957,6 +5965,9 @@
         async function saveGallerySelection() {
             const status = document.getElementById('galleryStatus');
             const selectedImages = getSelectedGalleryImages();
+            const selectedSet = new Set(selectedImages);
+            const standaloneSelection = selectedImages.filter(fn => !activeAlbumImages.has(fn) || savedSelection.has(fn));
+            const removedAlbumImages = [...activeAlbumImages].filter(fn => !selectedSet.has(fn));
             status.innerText = 'Seçim kaydediliyor...';
 
             try {
@@ -5966,7 +5977,10 @@
                         'Content-Type': 'application/json',
                         ...getAuthHeaders()
                     },
-                    body: JSON.stringify({ selectedImages })
+                    body: JSON.stringify({
+                        selectedImages: standaloneSelection,
+                        removedAlbumImages
+                    })
                 });
                 if (handleApiError(res)) return;
 
@@ -5976,13 +5990,18 @@
                     return;
                 }
 
-                savedSelection = new Set(data.selectedImages);
+                savedSelection = new Set(data.selectedImages || []);
+                activeAlbumImages = new Set(Array.isArray(data.albumActiveImages) ? data.albumActiveImages : []);
+                const effective = getEffectiveGallerySelection();
                 galleryDirty = false;
-                renderGallery(savedSelection);
-                status.innerText = `${savedSelection.size} / ${galleryImages.length} görsel seçili · Seçim kaydedildi`;
+                renderGallery(effective);
+                status.innerText = `${effective.size} / ${galleryImages.length} görsel seçili · Seçim kaydedildi`;
                 const saveButton = document.getElementById('saveGallerySelectionButton');
                 saveButton.hidden = true;
                 saveButton.disabled = true;
+                if (removedAlbumImages.length > 0) {
+                    loadAlbumsList();
+                }
             } catch (err) {
                 status.innerText = 'Sunucuya bağlanılamadı.';
             }
@@ -6033,6 +6052,7 @@
                     btnAlbums.classList.remove('active');
                     btnAlbums.setAttribute('aria-selected', 'false');
                 }
+                loadGallery(true);
             }
         }
 
@@ -6073,6 +6093,9 @@
                         const galData = await galRes.json();
                         if (galData && Array.isArray(galData.selectedImages)) {
                             savedSelection = new Set(galData.selectedImages);
+                        }
+                        if (galData && Array.isArray(galData.albumActiveImages)) {
+                            activeAlbumImages = new Set(galData.albumActiveImages);
                         }
                     } catch (e) {}
                 }

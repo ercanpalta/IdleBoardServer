@@ -322,7 +322,7 @@ test('Playlist Entegrasyonu: Günlük rotasyon aktifleştirildiğinde seçilen g
     assert.deepStrictEqual(playlist.getActiveSelectedImages(), beforeRename);
 });
 
-test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıldığında korunur ve açıldığında tekrar yayınlanır', (t) => {
+test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıldığında korunur ve açıldığında tekrar yayınlanır', async (t) => {
     let realImages = [];
     try {
         realImages = fs.readdirSync(cfg.IMAGES_DIR).filter(f => /\.(jpg|jpeg|png|webp)$/i.test(f));
@@ -374,4 +374,28 @@ test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıld
     const resumed = albumService.updateAlbum(created.id, { isActive: true });
     assert.deepStrictEqual(resumed.selectedMediaFiles, [imgA]);
     assert.deepStrictEqual(playlist.getActiveSelectedImages(), [imgA]);
+
+    // Galeri API'si albüm yayındayken albumActiveImages içinde imgA dönmeli, kapalıyken boş dönmeli
+    const galleryRouter = require('../src/routes/gallery');
+    const app = express();
+    app.use(express.json());
+    app.use(galleryRouter);
+    const srv = http.createServer(app);
+    await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+    const token = auth.registerToken();
+    const baseUrl = `http://127.0.0.1:${srv.address().port}`;
+    try {
+        const resOn = await fetch(`${baseUrl}/api/gallery`, { headers: { 'x-admin-token': token } });
+        const bodyOn = await resOn.json();
+        assert.deepStrictEqual(bodyOn.albumActiveImages, [imgA]);
+
+        albumService.updateAlbum(created.id, { isActive: false });
+        const resOff = await fetch(`${baseUrl}/api/gallery`, { headers: { 'x-admin-token': token } });
+        const bodyOff = await resOff.json();
+        assert.deepStrictEqual(bodyOff.albumActiveImages, []);
+    } finally {
+        auth.activeTokens.delete(token);
+        if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
+        srv.close();
+    }
 });

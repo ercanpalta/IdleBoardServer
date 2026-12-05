@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const cfg = require('../config');
 const activity = require('../services/activity');
+const album = require('../services/album');
 const auth = require('../services/auth');
 const broadcast = require('../services/broadcast');
 const media = require('../services/media');
@@ -26,9 +27,12 @@ router.get('/api/gallery', auth.requireAuth, (req, res) => {
     fs.readdir(cfg.IMAGES_DIR, (err, files) => {
         if (err) return res.status(500).json({ error: 'Galeri okunamadı.' });
         const images = media.listImageFiles(files);
+        const availableSet = new Set(images);
+        const albumActiveImages = album.getActiveAlbumMediaFiles().filter(f => availableSet.has(f));
         res.json({
             images,
             selectedImages: images.filter(fileName => state.selectedImageFiles.has(fileName)),
+            albumActiveImages,
             metadata: state.mediaMetadata
         });
     });
@@ -80,6 +84,12 @@ router.put('/api/gallery/selection', auth.requireAuth, (req, res) => {
         }
 
         const selection = [...new Set(requestedImages)];
+        const removedAlbumImages = Array.isArray(req.body && req.body.removedAlbumImages)
+            ? req.body.removedAlbumImages.filter(f => typeof f === 'string' && path.basename(f) === f)
+            : [];
+        if (removedAlbumImages.length > 0) {
+            album.deselectMediaFromActiveAlbums(removedAlbumImages);
+        }
         try {
             playlist.saveSelectedImages(selection);
         } catch (error) {
@@ -88,8 +98,8 @@ router.put('/api/gallery/selection', auth.requireAuth, (req, res) => {
         }
         state.currentImageIndex = 0;
         slideshow.restartSlideshowTimer();
-        activity.logActivity('gallery', 'Yayındaki görsel seçimi güncellendi', `${selection.length} görsel yayında`);
         const activeList = playlist.getActiveSelectedImages();
+        activity.logActivity('gallery', 'Yayındaki görsel seçimi güncellendi', `${activeList.length} görsel yayında`);
         if (activeList.length > 0) {
             broadcast.broadcastDashboardUpdate();
             if (!state.lastBroadcast.fileName || !activeList.includes(state.lastBroadcast.fileName)) {
@@ -106,7 +116,8 @@ router.put('/api/gallery/selection', auth.requireAuth, (req, res) => {
         } else {
             broadcast.clearCurrentBroadcast();
         }
-        res.json({ success: true, selectedImages: selection });
+        const albumActiveImages = album.getActiveAlbumMediaFiles().filter(f => availableImages.has(f));
+        res.json({ success: true, selectedImages: selection, albumActiveImages });
     });
 });
 
