@@ -3602,14 +3602,14 @@
                                             <svg class="icon"><use href="#icon-check"></use></svg>
                                             <span id="albumInlineSaveFeedbackText">Değişiklikler kaydedildi</span>
                                         </span>
+                                        <button id="btnDeleteAlbumInline" class="btn btn-back btn-danger-soft" type="button" onclick="deleteCurrentAlbumInline()" style="display: none;">
+                                            <svg class="icon"><use href="#icon-trash"></use></svg>
+                                            <span>Albümü Sil</span>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <button id="btnDeleteAlbumInline" class="btn btn-back btn-danger-soft" type="button" onclick="deleteCurrentAlbumInline()" style="display: none;">
-                            <svg class="icon"><use href="#icon-trash"></use></svg>
-                            <span>Albümü Sil</span>
-                        </button>
                     </div>
                 </div>
                 <div id="albumInlineError" class="reset-modal-error" style="display: none; margin-bottom: 12px;"></div>
@@ -6142,9 +6142,11 @@
             if (!footer) return;
             const saveBtn = document.getElementById('btnSaveAlbumInline');
             const feedbackEl = document.getElementById('albumInlineSaveFeedback');
+            const deleteBtn = document.getElementById('btnDeleteAlbumInline');
             const showSave = Boolean(saveBtn && saveBtn.style.display !== 'none');
             const showFeedback = Boolean(feedbackEl && feedbackEl.style.display !== 'none');
-            footer.style.display = (showSave || showFeedback) ? 'flex' : 'none';
+            const showDelete = Boolean(deleteBtn && deleteBtn.style.display !== 'none');
+            footer.style.display = (showSave || showFeedback || showDelete) ? 'flex' : 'none';
         }
 
         function showAlbumSaveFeedback(message = 'Değişiklikler kaydedildi', autoClosePopover = true) {
@@ -7692,10 +7694,18 @@
             const id = document.getElementById('albumInlineId').value;
             if (!id) return;
             const album = allAlbums.find(a => a.id === id);
-            const albumName = album ? album.name : 'Bu albümü';
-            if (!confirm(`"${albumName}" albümünü silmek istediğinize emin misiniz? (Medya dosyaları galeride korunur)`)) {
-                return;
-            }
+            const albumName = album ? album.name : 'Bu albüm';
+            const proceed = await showAlbumConfirmModal({
+                title: 'Albümü Sil',
+                icon: '#icon-trash',
+                iconColor: '#dc2626',
+                iconBg: 'rgba(239, 68, 68, 0.12)',
+                message: `"${albumName}" albümünü silmek istediğinize emin misiniz? (Medya dosyaları galeride korunur.)`,
+                confirmText: 'Albümü Sil',
+                confirmColor: '#dc2626',
+                cancelText: 'Vazgeç'
+            });
+            if (!proceed) return;
             try {
                 const res = await fetch(`/api/albums/${encodeURIComponent(id)}`, {
                     method: 'DELETE',
