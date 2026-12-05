@@ -2483,13 +2483,73 @@
         .album-inline-heading-wrap {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
         }
         .album-inline-title {
             margin: 0;
             font-size: 17px;
             font-weight: 700;
             color: #0f172a;
+        }
+        .album-inline-title-input {
+            font-size: 16px;
+            font-weight: 600;
+            color: #0f172a;
+            background: #f8fafc;
+            border: 1.5px solid var(--color-primary, #0891b2);
+            border-radius: 8px;
+            padding: 4px 10px;
+            min-width: 180px;
+            max-width: 320px;
+            outline: none;
+            font-family: inherit;
+            line-height: 1.3;
+        }
+        .album-inline-title-input:focus {
+            box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.14);
+        }
+        .album-inline-title-input.has-error {
+            border-color: #ef4444;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14);
+        }
+        .album-title-icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: #64748b;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: color 0.15s ease, transform 0.12s ease;
+        }
+        .album-title-icon-btn:hover {
+            color: var(--color-primary, #0891b2);
+            background: transparent !important;
+            transform: scale(1.08);
+        }
+        .album-title-icon-btn:active {
+            transform: scale(0.95);
+        }
+        .album-title-icon-btn.is-saving {
+            color: #10b981;
+        }
+        .album-title-icon-btn.is-saving:hover {
+            color: #059669;
+            background: transparent !important;
+        }
+        .album-title-icon-btn:disabled {
+            opacity: 0.45;
+            cursor: wait;
+            transform: none;
+        }
+        .album-title-icon-btn .icon {
+            width: 17px;
+            height: 17px;
         }
         .album-inline-actions {
             display: flex;
@@ -2806,6 +2866,11 @@
         html[data-theme="dark"] .album-card-footer { background: #071318; border-top-color: #16323e; }
         html[data-theme="dark"] .album-inline-toolbar { background: #0b1a20; border-color: #16323e; }
         html[data-theme="dark"] .album-inline-title { color: #f1f5f9; }
+        html[data-theme="dark"] .album-inline-title-input { background: #071318; color: #f1f5f9; border-color: var(--color-primary, #06b6d4); }
+        html[data-theme="dark"] .album-title-icon-btn { color: #94a3b8; }
+        html[data-theme="dark"] .album-title-icon-btn:hover { color: #38bdf8; }
+        html[data-theme="dark"] .album-title-icon-btn.is-saving { color: #34d399; }
+        html[data-theme="dark"] .album-title-icon-btn.is-saving:hover { color: #10b981; }
         html[data-theme="dark"] .album-inline-settings-card { background: #0b1a20; border-color: #16323e; }
         html[data-theme="dark"] .album-sidebar-header { border-bottom-color: #16323e; color: #f1f5f9; }
         html[data-theme="dark"] .album-inline-switch-box { background: #071318; border-color: #16323e; }
@@ -2867,6 +2932,7 @@
         <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
         <symbol id="icon-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></symbol>
         <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></symbol>
+        <symbol id="icon-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></symbol>
         <symbol id="icon-album-stack" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h12a2 2 0 0 1 2 2v12"></path><rect x="3" y="6" width="14" height="14" rx="2"></rect><circle cx="7.5" cy="11.5" r="1.5"></circle><path d="m17 17-4-4L5 19"></path></symbol>
     </svg>
     <!-- 1. Giriş (Login) Ekranı -->
@@ -3375,6 +3441,10 @@
                         </button>
                         <div class="album-inline-heading-wrap">
                             <h2 id="albumInlineTitle" class="album-inline-title">Albümü Düzenle</h2>
+                            <input type="text" id="albumInlineName" class="album-inline-title-input" placeholder="Albüm adı girin..." maxlength="100" style="display: none;" oninput="handleAlbumInlineNameInput()" onkeydown="handleAlbumInlineNameKeydown(event)">
+                            <button id="btnToggleAlbumTitleEdit" type="button" class="album-title-icon-btn" onclick="toggleAlbumTitleEdit()" title="Albüm adını düzenle" aria-label="Albüm adını düzenle">
+                                <svg class="icon"><use id="albumTitleEditIconUse" href="#icon-edit"></use></svg>
+                            </button>
                             <span id="albumInlineMediaCountBadge" class="tab-pill">0 Medya</span>
                         </div>
                     </div>
@@ -3472,13 +3542,7 @@
 
                             <input type="hidden" id="albumInlineId" value="">
 
-                            <!-- 1. Albüm Adı -->
-                            <div class="album-setting-group">
-                                <label class="album-form-label" for="albumInlineName">Albüm Adı <span class="required">*</span></label>
-                                <input type="text" id="albumInlineName" class="album-form-input" placeholder="Örn: İş Güvenliği Duyuruları..." maxlength="100" oninput="checkAlbumDirtyState()">
-                            </div>
-
-                            <!-- 2. Günlük Rotasyon -->
+                            <!-- 1. Günlük Rotasyon -->
                             <div class="album-setting-group">
                                 <label class="album-form-label">Günlük Rotasyon</label>
                                 <div class="album-inline-switch-box">
@@ -5950,6 +6014,166 @@
         let currentEditingAlbumId = null;
         let albumInitialSnapshot = null;
         let currentAlbumWorkingSelection = new Set();
+        let isEditingAlbumTitle = false;
+
+        function setAlbumTitleEditMode(editing) {
+            isEditingAlbumTitle = Boolean(editing);
+            const titleEl = document.getElementById('albumInlineTitle');
+            const inputEl = document.getElementById('albumInlineName');
+            const btnEl = document.getElementById('btnToggleAlbumTitleEdit');
+            const iconUse = document.getElementById('albumTitleEditIconUse');
+
+            if (titleEl) titleEl.style.display = isEditingAlbumTitle ? 'none' : '';
+            if (inputEl) {
+                inputEl.style.display = isEditingAlbumTitle ? 'inline-block' : 'none';
+                inputEl.classList.remove('has-error');
+            }
+            if (iconUse) {
+                iconUse.setAttribute('href', isEditingAlbumTitle ? '#icon-save' : '#icon-edit');
+            }
+            if (btnEl) {
+                btnEl.classList.toggle('is-saving', isEditingAlbumTitle);
+                const label = isEditingAlbumTitle ? 'Albüm adını kaydet' : 'Albüm adını düzenle';
+                btnEl.title = label;
+                btnEl.setAttribute('aria-label', label);
+            }
+            if (isEditingAlbumTitle && inputEl) {
+                inputEl.focus();
+                inputEl.select();
+            }
+        }
+
+        function handleAlbumInlineNameInput() {
+            const inputEl = document.getElementById('albumInlineName');
+            if (inputEl) inputEl.classList.remove('has-error');
+            const errorEl = document.getElementById('albumInlineError');
+            if (errorEl) errorEl.style.display = 'none';
+            checkAlbumDirtyState();
+        }
+
+        function handleAlbumInlineNameKeydown(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                saveAlbumInlineTitle();
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                cancelAlbumTitleEdit();
+            }
+        }
+
+        function cancelAlbumTitleEdit() {
+            const inputEl = document.getElementById('albumInlineName');
+            const titleEl = document.getElementById('albumInlineTitle');
+            const errorEl = document.getElementById('albumInlineError');
+            if (errorEl) errorEl.style.display = 'none';
+
+            if (currentEditingAlbumId) {
+                const album = allAlbums.find(a => a.id === currentEditingAlbumId);
+                const savedName = album ? (album.name || '') : '';
+                if (inputEl) inputEl.value = savedName;
+                if (titleEl) titleEl.innerText = savedName;
+            } else if (titleEl) {
+                const val = (inputEl?.value || '').trim();
+                titleEl.innerText = val || 'Yeni Albüm Oluştur';
+            }
+
+            setAlbumTitleEditMode(false);
+            checkAlbumDirtyState();
+        }
+
+        async function toggleAlbumTitleEdit() {
+            if (!isEditingAlbumTitle) {
+                setAlbumTitleEditMode(true);
+            } else {
+                await saveAlbumInlineTitle();
+            }
+        }
+
+        async function saveAlbumInlineTitle() {
+            const inputEl = document.getElementById('albumInlineName');
+            const titleEl = document.getElementById('albumInlineTitle');
+            const btnEl = document.getElementById('btnToggleAlbumTitleEdit');
+            const errorEl = document.getElementById('albumInlineError');
+            if (!inputEl) return;
+
+            const newName = inputEl.value.trim();
+            if (!newName) {
+                inputEl.classList.add('has-error');
+                inputEl.focus();
+                if (errorEl) {
+                    errorEl.style.display = 'block';
+                    errorEl.innerText = 'Lütfen bir albüm adı girin.';
+                }
+                return;
+            }
+
+            inputEl.classList.remove('has-error');
+            if (errorEl) errorEl.style.display = 'none';
+
+            const id = document.getElementById('albumInlineId')?.value || '';
+            if (!id) {
+                if (titleEl) titleEl.innerText = newName;
+                setAlbumTitleEditMode(false);
+                checkAlbumDirtyState();
+                return;
+            }
+
+            const existingAlbum = allAlbums.find(a => a.id === id);
+            if (existingAlbum && existingAlbum.name === newName) {
+                if (titleEl) titleEl.innerText = newName;
+                setAlbumTitleEditMode(false);
+                checkAlbumDirtyState();
+                return;
+            }
+
+            if (btnEl) btnEl.disabled = true;
+            try {
+                const res = await fetch(`/api/albums/${encodeURIComponent(id)}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...getAuthHeaders()
+                    },
+                    body: JSON.stringify({ name: newName })
+                });
+
+                if (handleApiError(res)) return;
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    if (errorEl) {
+                        errorEl.style.display = 'block';
+                        errorEl.innerText = data.error || 'Albüm adı kaydedilemedi.';
+                    }
+                    inputEl.focus();
+                    return;
+                }
+
+                const savedName = (data.album && data.album.name) ? data.album.name : newName;
+                if (existingAlbum) {
+                    existingAlbum.name = savedName;
+                }
+                inputEl.value = savedName;
+                if (titleEl) titleEl.innerText = savedName;
+
+                if (albumInitialSnapshot) {
+                    try {
+                        const snap = JSON.parse(albumInitialSnapshot);
+                        snap.name = savedName;
+                        albumInitialSnapshot = JSON.stringify(snap);
+                    } catch (e) {}
+                }
+
+                setAlbumTitleEditMode(false);
+                checkAlbumDirtyState();
+            } catch (err) {
+                if (errorEl) {
+                    errorEl.style.display = 'block';
+                    errorEl.innerText = 'Sunucuya bağlanılamadı: ' + err.message;
+                }
+            } finally {
+                if (btnEl) btnEl.disabled = false;
+            }
+        }
 
         function takeAlbumSnapshot() {
             const name = (document.getElementById('albumInlineName')?.value || '').trim();
@@ -6040,6 +6264,8 @@
             document.getElementById('albumsListView').style.display = 'none';
             document.getElementById('albumDetailView').style.display = 'block';
 
+            setAlbumTitleEditMode(!isEdit);
+
             albumInitialSnapshot = takeAlbumSnapshot();
             setAlbumSaveButtonsVisibility(false);
 
@@ -6050,6 +6276,7 @@
         }
 
         function closeAlbumInlineEditor() {
+            setAlbumTitleEditMode(false);
             document.getElementById('albumDetailView').style.display = 'none';
             document.getElementById('albumsListView').style.display = 'block';
             currentEditingAlbumId = null;
@@ -6890,7 +7117,12 @@
             if (!name) {
                 errorEl.style.display = 'block';
                 errorEl.innerText = 'Lütfen bir albüm adı girin.';
-                document.getElementById('albumInlineName').focus();
+                setAlbumTitleEditMode(true);
+                const nameInput = document.getElementById('albumInlineName');
+                if (nameInput) {
+                    nameInput.classList.add('has-error');
+                    nameInput.focus();
+                }
                 return;
             }
 
