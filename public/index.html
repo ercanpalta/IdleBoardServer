@@ -2651,6 +2651,22 @@
             box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.18), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
             border-color: #cbd5e1;
         }
+        .album-popover-footer {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-top: 12px;
+            margin-top: 2px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .album-popover-footer .btn,
+        .album-popover-footer .album-save-feedback {
+            width: 100%;
+            justify-content: center;
+            height: var(--control-height);
+            min-height: var(--control-height);
+            box-sizing: border-box;
+        }
         @media (max-width: 720px) {
             .album-settings-popover {
                 left: 50%;
@@ -2969,6 +2985,7 @@
         html[data-theme="dark"] .album-save-feedback { color: #34d399; background: rgba(16, 185, 129, 0.14); border-color: rgba(52, 211, 153, 0.3); }
         html[data-theme="dark"] .album-inline-settings-card { background: #0b1a20; border-color: #16323e; }
         html[data-theme="dark"] .album-popover-card { box-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.65); border-color: #1e3d4d; }
+        html[data-theme="dark"] .album-popover-footer { border-top-color: #16323e; }
         html[data-theme="dark"] .album-sidebar-header { border-bottom-color: #16323e; color: #f1f5f9; }
         html[data-theme="dark"] .album-inline-switch-box { background: #071318; border-color: #16323e; }
         html[data-theme="dark"] .album-inline-rotation-box { border-top-color: #16323e; }
@@ -3607,6 +3624,17 @@
                                             </div>
                                         </div>
                                     </div>
+
+                                    <div id="albumSettingsPopoverFooter" class="album-popover-footer" style="display: none;">
+                                        <button id="btnSaveAlbumInline" class="btn btn-primary" type="button" onclick="saveAlbumInline()" style="display: none;">
+                                            <svg class="icon"><use href="#icon-check"></use></svg>
+                                            <span>Değişiklikleri Kaydet</span>
+                                        </button>
+                                        <span id="albumInlineSaveFeedback" class="album-save-feedback" role="status" aria-live="polite" style="display: none;">
+                                            <svg class="icon"><use href="#icon-check"></use></svg>
+                                            <span id="albumInlineSaveFeedbackText">Değişiklikler kaydedildi</span>
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -3614,14 +3642,6 @@
                             <svg class="icon"><use href="#icon-trash"></use></svg>
                             <span>Albümü Sil</span>
                         </button>
-                        <button id="btnSaveAlbumInline" class="btn btn-primary" type="button" onclick="saveAlbumInline()" style="display: none;">
-                            <svg class="icon"><use href="#icon-check"></use></svg>
-                            <span>Değişiklikleri Kaydet</span>
-                        </button>
-                        <span id="albumInlineSaveFeedback" class="album-save-feedback" role="status" aria-live="polite" style="display: none;">
-                            <svg class="icon"><use href="#icon-check"></use></svg>
-                            <span id="albumInlineSaveFeedbackText">Değişiklikler kaydedildi</span>
-                        </span>
                     </div>
                 </div>
                 <div id="albumInlineError" class="reset-modal-error" style="display: none; margin-bottom: 12px;"></div>
@@ -6137,18 +6157,30 @@
         let isEditingAlbumTitle = false;
         let albumSaveFeedbackTimer = null;
 
+        function syncAlbumSettingsPopoverFooter() {
+            const footer = document.getElementById('albumSettingsPopoverFooter');
+            if (!footer) return;
+            const saveBtn = document.getElementById('btnSaveAlbumInline');
+            const feedbackEl = document.getElementById('albumInlineSaveFeedback');
+            const showSave = Boolean(saveBtn && saveBtn.style.display !== 'none');
+            const showFeedback = Boolean(feedbackEl && feedbackEl.style.display !== 'none');
+            footer.style.display = (showSave || showFeedback) ? 'flex' : 'none';
+        }
+
         function showAlbumSaveFeedback(message = 'Değişiklikler kaydedildi') {
             const el = document.getElementById('albumInlineSaveFeedback');
             const textEl = document.getElementById('albumInlineSaveFeedbackText');
             if (!el) return;
             if (textEl) textEl.innerText = message;
             el.style.display = 'inline-flex';
+            syncAlbumSettingsPopoverFooter();
             if (albumSaveFeedbackTimer) {
                 clearTimeout(albumSaveFeedbackTimer);
             }
             albumSaveFeedbackTimer = setTimeout(() => {
                 el.style.display = 'none';
                 albumSaveFeedbackTimer = null;
+                syncAlbumSettingsPopoverFooter();
             }, 3000);
         }
 
@@ -6159,6 +6191,7 @@
             }
             const el = document.getElementById('albumInlineSaveFeedback');
             if (el) el.style.display = 'none';
+            syncAlbumSettingsPopoverFooter();
         }
 
         function setAlbumTitleEditMode(editing) {
@@ -6297,7 +6330,6 @@
                     if (titleEl) titleEl.innerText = savedName;
 
                     setAlbumTitleEditMode(false);
-                    showAlbumSaveFeedback('Değişiklikler kaydedildi');
                 } catch (err) {
                     if (errorEl) {
                         errorEl.style.display = 'block';
@@ -6358,7 +6390,6 @@
                 albumInitialSnapshot = takeAlbumSnapshot();
                 setAlbumSaveButtonsVisibility(false);
                 setAlbumTitleEditMode(false);
-                showAlbumSaveFeedback('Değişiklikler kaydedildi');
                 loadDashboardStats();
             } catch (err) {
                 if (errorEl) {
@@ -6375,13 +6406,11 @@
             const dailyCount = parseInt(document.getElementById('albumInlineDailyCount')?.value, 10) || 1;
             const orderInput = document.querySelector('input[name="albumInlineRotationOrder"]:checked');
             const rotationOrder = orderInput ? orderInput.value : 'sequential';
-            const mediaFiles = Array.from(currentInlineAlbumMedia).sort().join('|');
 
             return JSON.stringify({
                 isDaily,
                 dailyCount,
-                rotationOrder,
-                mediaFiles
+                rotationOrder
             });
         }
 
@@ -6393,6 +6422,44 @@
                     btnTop.classList.add('btn-save-animated');
                     hideAlbumSaveFeedback();
                 }
+            }
+            syncAlbumSettingsPopoverFooter();
+        }
+
+        async function persistAlbumMediaFilesIfExisting() {
+            const id = document.getElementById('albumInlineId')?.value || '';
+            if (!id) return;
+
+            const existingAlbum = allAlbums.find(a => a.id === id);
+            const nextList = Array.from(currentInlineAlbumMedia);
+            if (existingAlbum && Array.isArray(existingAlbum.mediaFiles)) {
+                const prevSorted = [...existingAlbum.mediaFiles].sort().join('|');
+                const nextSorted = [...nextList].sort().join('|');
+                if (prevSorted === nextSorted) return;
+            }
+
+            try {
+                const res = await fetch(`/api/albums/${encodeURIComponent(id)}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...getAuthHeaders()
+                    },
+                    body: JSON.stringify({ mediaFiles: nextList })
+                });
+                if (handleApiError(res)) return;
+                const data = await res.json();
+                if (res.ok && data && data.success && data.album) {
+                    const idx = allAlbums.findIndex(a => a.id === data.album.id);
+                    if (idx !== -1) allAlbums[idx] = data.album;
+                    renderAlbumCurrentMediaGrid();
+                    loadDashboardStats();
+                    if (typeof loadStreamStatus === 'function') {
+                        loadStreamStatus();
+                    }
+                }
+            } catch (err) {
+                console.error('Albüm medya listesi kaydedilemedi:', err);
             }
         }
 
@@ -6838,7 +6905,7 @@
                     });
                     renderAlbumCurrentMediaGrid();
                     updateAlbumInlineSelectedBadge();
-                    checkAlbumDirtyState();
+                    await persistAlbumMediaFilesIfExisting();
                 }
 
                 if (status) {
@@ -7405,7 +7472,7 @@
             pickerSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
-        function closeAlbumMediaPicker() {
+        async function closeAlbumMediaPicker() {
             const contentsSection = document.getElementById('albumContentsSection');
             const pickerSection = document.getElementById('albumPickerSection');
             if (pickerSection) pickerSection.style.display = 'none';
@@ -7418,6 +7485,7 @@
             }
 
             renderAlbumCurrentMediaGrid();
+            await persistAlbumMediaFilesIfExisting();
 
             contentsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
