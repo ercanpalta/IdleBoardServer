@@ -3489,7 +3489,7 @@
                     <div class="album-inline-actions">
                         <span id="albumInlineSaveFeedback" class="album-save-feedback" role="status" aria-live="polite" style="display: none;">
                             <svg class="icon"><use href="#icon-check"></use></svg>
-                            <span id="albumInlineSaveFeedbackText">Albüm kaydedildi</span>
+                            <span id="albumInlineSaveFeedbackText">Değişiklikler kaydedildi</span>
                         </span>
                         <button id="btnDeleteAlbumInline" class="btn btn-back btn-danger-soft" type="button" onclick="deleteCurrentAlbumInline()" style="display: none;">
                             <svg class="icon"><use href="#icon-trash"></use></svg>
@@ -3497,7 +3497,7 @@
                         </button>
                         <button id="btnSaveAlbumInline" class="btn btn-primary" type="button" onclick="saveAlbumInline()" style="display: none;">
                             <svg class="icon"><use href="#icon-check"></use></svg>
-                            <span>Albümü Kaydet</span>
+                            <span>Değişiklikleri Kaydet</span>
                         </button>
                     </div>
                 </div>
@@ -6059,7 +6059,7 @@
         let isEditingAlbumTitle = false;
         let albumSaveFeedbackTimer = null;
 
-        function showAlbumSaveFeedback(message = 'Albüm kaydedildi') {
+        function showAlbumSaveFeedback(message = 'Değişiklikler kaydedildi') {
             const el = document.getElementById('albumInlineSaveFeedback');
             const textEl = document.getElementById('albumInlineSaveFeedbackText');
             if (!el) return;
@@ -6219,7 +6219,7 @@
                     if (titleEl) titleEl.innerText = savedName;
 
                     setAlbumTitleEditMode(false);
-                    showAlbumSaveFeedback('Albüm kaydedildi');
+                    showAlbumSaveFeedback('Değişiklikler kaydedildi');
                 } catch (err) {
                     if (errorEl) {
                         errorEl.style.display = 'block';
@@ -6280,7 +6280,7 @@
                 albumInitialSnapshot = takeAlbumSnapshot();
                 setAlbumSaveButtonsVisibility(false);
                 setAlbumTitleEditMode(false);
-                showAlbumSaveFeedback('Albüm kaydedildi');
+                showAlbumSaveFeedback('Değişiklikler kaydedildi');
                 loadDashboardStats();
             } catch (err) {
                 if (errorEl) {
@@ -7304,7 +7304,7 @@
                 setAlbumTitleEditMode(false);
                 albumInitialSnapshot = takeAlbumSnapshot();
                 setAlbumSaveButtonsVisibility(false);
-                showAlbumSaveFeedback('Albüm kaydedildi');
+                showAlbumSaveFeedback('Değişiklikler kaydedildi');
                 loadDashboardStats();
             } catch (err) {
                 errorEl.style.display = 'block';
