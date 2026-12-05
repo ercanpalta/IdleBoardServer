@@ -6935,6 +6935,24 @@
         }
 
         async function setAllAlbumMediaSelection(selectAll) {
+            if (!selectAll && currentAlbumDeleteSelection.size > 0) {
+                currentAlbumDeleteSelection.clear();
+                document.querySelectorAll('#albumCurrentMediaGrid .gallery-card.is-marked-delete').forEach(c => {
+                    c.classList.remove('is-marked-delete');
+                    const delBtn = c.querySelector('.btn-delete');
+                    if (delBtn) {
+                        delBtn.classList.remove('is-delete-selected');
+                        delBtn.setAttribute('aria-pressed', 'false');
+                        const fn = c.dataset.filename || '';
+                        const delTitle = `Silinmek üzere seç: ${fn}`;
+                        delBtn.title = delTitle;
+                        delBtn.setAttribute('aria-label', delTitle);
+                    }
+                });
+                updateAlbumDeleteSelectionUI();
+                return;
+            }
+
             const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
             if (isDaily) {
                 const proceed = await showAlbumConfirmModal({
