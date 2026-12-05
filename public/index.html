@@ -3655,7 +3655,6 @@
                                     <span id="deleteAlbumSelectedMediaText">Seçilenleri Sil</span>
                                 </button>
                                 <span id="albumMediaSelectionStatus" class="gallery-status" role="status" aria-live="polite">0 / 0 görsel seçili</span>
-                                <span id="albumContentsCountBadge" class="tab-pill" style="font-size: 12px; margin-left: auto;">0 Medya</span>
                             </div>
 
                             <!-- Sadece bu albümdeki medyaların listelendiği ızgara -->
@@ -6748,11 +6747,6 @@
         }
 
         function updateAlbumInlineSelectedBadge() {
-            const count = currentInlineAlbumMedia.size;
-            const contentsBadge = document.getElementById('albumContentsCountBadge');
-            if (contentsBadge) {
-                contentsBadge.innerText = `${count} Medya`;
-            }
             updateAlbumPickerButtonText();
         }
 
