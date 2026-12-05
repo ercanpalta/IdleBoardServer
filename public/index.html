@@ -3561,7 +3561,7 @@
                     </div>
                     <div class="album-inline-actions">
                         <div id="albumInlinePublishWrap" class="album-inline-publish-control" style="display: none;">
-                            <span id="albumInlinePublishStatusText" class="album-inline-publish-text">Kapalı</span>
+                            <span id="albumInlinePublishStatusText" class="album-inline-publish-text">Yayın Kapalı</span>
                             <label class="toggle-switch" title="Albüm yayınını aç/kapat">
                                 <input type="checkbox" id="albumInlinePublishToggle" onchange="toggleCurrentAlbumPublish(this)">
                                 <span class="toggle-slider"></span>
@@ -6148,7 +6148,7 @@
                         <p class="album-card-meta">${metaLine}</p>
                     </div>
                     <div class="album-card-footer">
-                        <span class="album-card-status-text ${isCardLive ? 'is-active' : ''}">${isCardLive ? 'Yayında' : 'Kapalı'}</span>
+                        <span class="album-card-status-text ${isCardLive ? 'is-active' : ''}">${isCardLive ? 'Yayında' : 'Yayın Kapalı'}</span>
                         <label class="toggle-switch" title="Albüm yayınını aç/kapat">
                             <input type="checkbox" ${isCardLive ? 'checked' : ''} onchange="toggleAlbumActiveStatus('${album.id}', this)">
                             <span class="toggle-slider"></span>
@@ -6598,7 +6598,7 @@
             if (statusText) {
                 statusText.classList.remove('is-warning');
                 statusText.classList.toggle('is-active', live);
-                statusText.innerText = live ? 'Yayında' : 'Kapalı';
+                statusText.innerText = live ? 'Yayında' : 'Yayın Kapalı';
             }
         }
 
@@ -7886,7 +7886,7 @@
                 const live = latestAlbum ? getAlbumCardLiveInfo(latestAlbum).hasLiveMedia : false;
                 statusEl.classList.remove('is-warning');
                 statusEl.classList.toggle('is-active', live);
-                statusEl.innerText = live ? 'Yayında' : 'Kapalı';
+                statusEl.innerText = live ? 'Yayında' : 'Yayın Kapalı';
             }, 2500);
             albumCardWarningTimers.set(albumId, timer);
         }
