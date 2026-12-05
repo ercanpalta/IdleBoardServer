@@ -2161,38 +2161,38 @@
         }
         .albums-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-            gap: 14px;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 20px;
         }
         .album-card {
             position: relative;
             background: #ffffff;
             border: 1px solid #cbd5e1;
-            border-radius: 10px;
+            border-radius: 12px;
             overflow: visible;
             display: flex;
             flex-direction: column;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
             transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
             cursor: pointer;
             user-select: none;
-            margin-top: 8px;
+            margin-top: 10px;
         }
         /* Üst üste dizilmiş albüm/fotoğraf destesi katmanı */
         .album-card::before,
         .album-card::after {
             content: '';
             position: absolute;
-            height: 8px;
-            border-radius: 8px 8px 0 0;
+            height: 9px;
+            border-radius: 10px 10px 0 0;
             transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease;
             pointer-events: none;
         }
         /* 1. Katman (Hemen arkadaki fotoğraf kenarı) */
         .album-card::before {
-            top: -4px;
-            left: 7px;
-            right: 7px;
+            top: -5px;
+            left: 10px;
+            right: 10px;
             background: #e2e8f0;
             border: 1px solid #cbd5e1;
             border-bottom: none;
@@ -2200,16 +2200,16 @@
         }
         /* 2. Katman (En arkadaki fotoğraf kenarı) */
         .album-card::after {
-            top: -7px;
-            left: 14px;
-            right: 14px;
+            top: -9px;
+            left: 20px;
+            right: 20px;
             background: #f1f5f9;
             border: 1px solid #e2e8f0;
             border-bottom: none;
             z-index: -1;
         }
         .album-card:hover {
-            box-shadow: 0 8px 20px -3px rgba(0,0,0,0.12);
+            box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.12);
             transform: translateY(-2px);
         }
         .album-card:hover::before {
@@ -2223,14 +2223,13 @@
         .album-card-cover-wrap {
             position: relative;
             width: 100%;
-            height: 115px;
+            height: 160px;
             background: #0f172a;
             overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 9px 9px 0 0;
-            border-left: 3px solid var(--color-primary);
+            border-radius: 11px 11px 0 0;
         }
         .album-card-cover {
             width: 100%;
@@ -2324,7 +2323,7 @@
             color: #94a3b8;
         }
         .album-card-body {
-            padding: 10px 12px;
+            padding: 14px 16px 12px;
             display: flex;
             flex-direction: column;
             gap: 4px;
@@ -2334,89 +2333,51 @@
         .album-card-title-row {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 7px;
             min-width: 0;
         }
         .album-title-icon {
-            width: 14px;
-            height: 14px;
+            width: 15px;
+            height: 15px;
             color: var(--color-primary);
             flex-shrink: 0;
         }
         .album-card-title {
             margin: 0;
-            font-size: 13.5px;
+            font-size: 15px;
             font-weight: 700;
             color: #0f172a;
-            line-height: 1.25;
+            line-height: 1.3;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .album-card-desc {
+        .album-card-meta {
             margin: 0;
-            font-size: 11.5px;
+            font-size: 12.5px;
             color: #64748b;
             line-height: 1.35;
-            display: -webkit-box;
-            -webkit-line-clamp: 1;
-            -webkit-box-orient: vertical;
+            white-space: nowrap;
             overflow: hidden;
-        }
-        .album-card-pills {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            margin-top: 2px;
-        }
-        .album-pill-mode {
-            display: inline-flex;
-            align-items: center;
-            gap: 3px;
-            padding: 2px 6px;
-            border-radius: 4px;
-            background: #eff6ff;
-            border: 1px solid #dbeafe;
-            color: #1e40af;
-            font-size: 10.5px;
-            font-weight: 600;
-        }
-        .album-pill-count {
-            display: inline-flex;
-            align-items: center;
-            gap: 3px;
-            padding: 2px 6px;
-            border-radius: 4px;
-            background: #f1f5f9;
-            border: 1px solid #e2e8f0;
-            color: #475569;
-            font-size: 10.5px;
-            font-weight: 600;
+            text-overflow: ellipsis;
         }
         .album-card-footer {
-            padding: 8px 12px;
+            padding: 10px 16px;
             border-top: 1px solid #f1f5f9;
             background: #fafafa;
+            border-radius: 0 0 11px 11px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 8px;
+            gap: 10px;
         }
-        .album-card-actions {
-            display: flex;
-            align-items: center;
-            gap: 4px;
+        .album-card-status-text {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #64748b;
         }
-        .album-card-actions .btn {
-            height: 26px !important;
-            min-height: 26px !important;
-            padding: 0 8px !important;
-            font-size: 11.5px !important;
-            border-radius: 6px;
-        }
-        .album-card-actions .btn .icon {
-            width: 12px;
-            height: 12px;
+        .album-card-status-text.is-active {
+            color: #10b981;
         }
 
         /* Kompakt Toggle Switch */
@@ -2971,7 +2932,9 @@
         html[data-theme="dark"] .album-card:hover::after { background: #152e3c; }
         html[data-theme="dark"] .album-card-body { background: #0b1a20; }
         html[data-theme="dark"] .album-card-title { color: #f1f5f9; }
-        html[data-theme="dark"] .album-card-desc { color: #94a3b8; }
+        html[data-theme="dark"] .album-card-meta { color: #94a3b8; }
+        html[data-theme="dark"] .album-card-status-text { color: #94a3b8; }
+        html[data-theme="dark"] .album-card-status-text.is-active { color: #34d399; }
         html[data-theme="dark"] .album-pill-mode { background: rgba(8, 145, 178, 0.18); border-color: rgba(8, 145, 178, 0.35); color: #67e8f9; }
         html[data-theme="dark"] .album-pill-count { background: #111c2e; border-color: #1e293b; color: #94a3b8; }
         html[data-theme="dark"] .album-card-footer { background: #071318; border-top-color: #16323e; }
@@ -6082,16 +6045,13 @@
                 const isVid = album.coverImage && isVideoExtension(album.coverImage);
                 const isDaily = album.schedule && album.schedule.mode === 'daily_rotation';
                 const dailyCount = (album.schedule && album.schedule.dailyCount) || 1;
-                const isSeq = !album.schedule || album.schedule.rotationOrder !== 'random';
-                const orderText = isSeq ? 'Sıralı' : 'Rastgele';
-                const modeLabel = isDaily ? `Günlük: ${dailyCount} Medya (${orderText})` : 'Tümünü Yayınla';
+                const totalMedia = album.totalMedia || 0;
+                const metaLine = isDaily
+                    ? `${totalMedia} medya · Günlük ${dailyCount}`
+                    : `${totalMedia} medya`;
 
                 card.innerHTML = `
                     <div class="album-card-cover-wrap">
-                        <span class="album-card-badge-type">
-                            <svg class="icon"><use href="#icon-album-stack"></use></svg>
-                            <span>Albüm</span>
-                        </span>
                         ${album.coverImage ? `
                             <img class="album-card-cover" src="${coverSrc}" alt="${escapeHtml(album.name)}" onerror="this.parentElement.innerHTML='<div class=\\'album-card-cover-empty\\'><svg class=\\'icon\\'><use href=\\'#icon-album-stack\\'/></svg><span>Önizleme yok</span></div>'">
                             ${isVid ? '<span class="album-media-badge-video">▶ Video</span>' : ''}
@@ -6101,44 +6061,20 @@
                                 <span>Henüz medya eklenmedi</span>
                             </div>
                         `}
-                        <span class="album-card-badge-top ${album.isActive ? 'album-badge-active' : 'album-badge-inactive'}">
-                            ${album.isActive ? '● Yayında' : '○ Kapalı'}
-                        </span>
-                        <span class="album-cover-media-count" title="${album.totalMedia || 0} Medya">
-                            <svg class="icon"><use href="#icon-image"></use></svg>
-                            <span>${album.totalMedia || 0}</span>
-                        </span>
                     </div>
                     <div class="album-card-body">
                         <div class="album-card-title-row">
                             <svg class="icon album-title-icon"><use href="#icon-album-stack"></use></svg>
                             <h3 class="album-card-title">${escapeHtml(album.name)}</h3>
                         </div>
-                        <div class="album-card-pills">
-                            <span class="album-pill-mode" title="Yayınlama biçimi">
-                                <svg class="icon" style="width: 12px; height: 12px;"><use href="#icon-radio"></use></svg>
-                                ${modeLabel}
-                            </span>
-                            <span class="album-pill-count" title="Toplam medya adedi">
-                                <svg class="icon" style="width: 12px; height: 12px;"><use href="#icon-image"></use></svg>
-                                ${album.totalMedia || 0} Medya ${album.isActive && isDaily ? `(${album.activeMediaCount || 0} aktif)` : ''}
-                            </span>
-                        </div>
+                        <p class="album-card-meta">${metaLine}</p>
                     </div>
                     <div class="album-card-footer">
+                        <span class="album-card-status-text ${album.isActive ? 'is-active' : ''}">${album.isActive ? 'Yayında' : 'Kapalı'}</span>
                         <label class="toggle-switch" title="Albüm yayınını aç/kapat">
                             <input type="checkbox" ${album.isActive ? 'checked' : ''} onchange="toggleAlbumActiveStatus('${album.id}', this)">
                             <span class="toggle-slider"></span>
                         </label>
-                        <div class="album-card-actions">
-                            <button class="btn btn-sm btn-secondary" type="button" onclick="openAlbumInlineEditor('${album.id}')">
-                                <svg class="icon" style="width: 13px; height: 13px;"><use href="#icon-edit"></use></svg>
-                                <span>Düzenle</span>
-                            </button>
-                            <button class="btn btn-sm btn-back" type="button" onclick="deleteAlbumPrompt('${album.id}')" title="Albümü sil">
-                                <svg class="icon" style="width: 13px; height: 13px;"><use href="#icon-trash"></use></svg>
-                            </button>
-                        </div>
                     </div>
                 `;
                 card.onclick = (e) => {
