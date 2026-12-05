@@ -227,10 +227,16 @@ test('Playlist Entegrasyonu: Ana akış seçimleri ile aktif albüm medyaları b
 
     const currentAlbums = albumService.loadAlbums();
     const backupAlbums = [...currentAlbums];
-    albumService.saveAlbums([...currentAlbums, testAlbum]);
+    const backupSelection = new Set(state.selectedImageFiles);
+    albumService.saveAlbums([testAlbum]);
 
     t.after(() => {
         albumService.saveAlbums(backupAlbums);
+        state.selectedImageFiles = backupSelection;
+        if (state.slideshowTimer) {
+            clearTimeout(state.slideshowTimer);
+            state.slideshowTimer = null;
+        }
     });
 
     // getActiveSelectedImages çağrısı hem ana akıştaki imgA'yı hem albümdeki imgB'yi içermeli
@@ -243,4 +249,68 @@ test('Playlist Entegrasyonu: Ana akış seçimleri ile aktif albüm medyaları b
     const withoutAlbum = playlist.getActiveSelectedImages();
     assert.strictEqual(withoutAlbum.includes(imgA), true);
     assert.strictEqual(withoutAlbum.includes(imgB), false);
+});
+
+test('Playlist Entegrasyonu: Günlük rotasyon aktifleştirildiğinde seçilen görseller canlı akışa anında yansır ve isim değişikliğinde rotasyon sıfırlanmaz', (t) => {
+    let realImages = [];
+    try {
+        realImages = fs.readdirSync(cfg.IMAGES_DIR).filter(f => /\.(jpg|jpeg|png|webp)$/i.test(f));
+    } catch (e) {}
+
+    if (realImages.length < 2) {
+        return;
+    }
+
+    const imgA = realImages[0];
+    const imgB = realImages[1];
+
+    const backupSelection = new Set(state.selectedImageFiles);
+    const backupLastBroadcast = { ...state.lastBroadcast };
+    const backupAlbums = [...albumService.loadAlbums()];
+
+    albumService.saveAlbums([]);
+    state.selectedImageFiles = new Set();
+    state.lastBroadcast = { fileName: null, time: null };
+
+    const created = albumService.createAlbum({
+        name: 'Günlük Canlı Test',
+        mediaFiles: [imgA, imgB],
+        isActive: false,
+        schedule: {
+            mode: 'daily_rotation',
+            dailyCount: 1,
+            rotationOrder: 'sequential'
+        }
+    });
+
+    t.after(() => {
+        try { albumService.deleteAlbum(created.id); } catch (e) {}
+        albumService.saveAlbums(backupAlbums);
+        state.selectedImageFiles = backupSelection;
+        state.lastBroadcast = backupLastBroadcast;
+        if (state.slideshowTimer) {
+            clearTimeout(state.slideshowTimer);
+            state.slideshowTimer = null;
+        }
+    });
+
+    // Pasifken aktif listede olmamalı
+    assert.strictEqual(playlist.getActiveSelectedImages().length, 0);
+
+    // Günlük rotasyon ile aktifleştirildiğinde canlı yayın listesine ve son yayına anında yansımalı
+    const updated = albumService.updateAlbum(created.id, {
+        isActive: true,
+        schedule: { mode: 'daily_rotation', dailyCount: 1, rotationOrder: 'sequential' }
+    });
+    assert.strictEqual(updated.isActive, true);
+    assert.strictEqual(updated.schedule.activeRotationFiles.length, 1);
+
+    const activeList = playlist.getActiveSelectedImages();
+    assert.deepStrictEqual(activeList, updated.schedule.activeRotationFiles);
+    assert.strictEqual(state.lastBroadcast.fileName, updated.schedule.activeRotationFiles[0]);
+
+    // Sadece albüm adı güncellendiğinde günün rotasyon seçimi değişmemeli
+    const beforeRename = [...updated.schedule.activeRotationFiles];
+    const renamed = albumService.updateAlbum(created.id, { name: 'Günlük Canlı Test Yeni Ad' });
+    assert.deepStrictEqual(renamed.schedule.activeRotationFiles, beforeRename);
 });

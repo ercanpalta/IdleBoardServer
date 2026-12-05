@@ -20,7 +20,9 @@ router.get('/api/stream/status', auth.requireAuth, (req, res) => {
         const images = media.listImageFiles(files);
         const availableImages = new Set(images);
         const selectedList = playlist.getActiveSelectedImages();
-        const activeImage = state.lastBroadcast.fileName && availableImages.has(state.lastBroadcast.fileName)
+        const activeImage = state.lastBroadcast.fileName
+            && availableImages.has(state.lastBroadcast.fileName)
+            && selectedList.includes(state.lastBroadcast.fileName)
             ? state.lastBroadcast.fileName
             : (selectedList.length > 0 ? selectedList[0] : null);
 

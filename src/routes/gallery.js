@@ -89,9 +89,20 @@ router.put('/api/gallery/selection', auth.requireAuth, (req, res) => {
         state.currentImageIndex = 0;
         slideshow.restartSlideshowTimer();
         activity.logActivity('gallery', 'Yayındaki görsel seçimi güncellendi', `${selection.length} görsel yayında`);
-        if (selection.length > 0) {
+        const activeList = playlist.getActiveSelectedImages();
+        if (activeList.length > 0) {
             broadcast.broadcastDashboardUpdate();
-            slideshow.slideshowTick();
+            if (!state.lastBroadcast.fileName || !activeList.includes(state.lastBroadcast.fileName)) {
+                state.currentImageIndex = 1 % activeList.length;
+                if (!state.isPlaybackPaused && !state.isImagePinned) {
+                    slideshow.broadcastImage(activeList[0]);
+                } else {
+                    state.lastBroadcast = { fileName: activeList[0], time: Date.now() };
+                    broadcast.broadcastStreamStatus({ currentImage: activeList[0] });
+                }
+            } else {
+                broadcast.broadcastStreamStatus({ currentImage: state.lastBroadcast.fileName });
+            }
         } else {
             broadcast.clearCurrentBroadcast();
         }

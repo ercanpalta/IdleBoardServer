@@ -6247,7 +6247,7 @@
                     },
                     body: JSON.stringify({
                         name: newName,
-                        isActive: true,
+                        isActive: isDaily,
                         mediaFiles: Array.from(currentInlineAlbumMedia),
                         schedule: {
                             mode: isDaily ? 'daily_rotation' : 'all',
@@ -6737,18 +6737,26 @@
             const mediaList = Array.from(currentInlineAlbumMedia);
             if (mediaList.length === 0) return new Set();
 
-            const album = currentEditingAlbumId ? allAlbums.find(a => a.id === currentEditingAlbumId) : null;
-            if (album && album.schedule && Array.isArray(album.schedule.activeRotationFiles) && album.schedule.activeRotationFiles.length > 0) {
-                const validActive = album.schedule.activeRotationFiles.filter(fn => currentInlineAlbumMedia.has(fn));
-                if (validActive.length > 0) {
-                    return new Set(validActive);
-                }
-            }
-
             const countInput = parseInt(document.getElementById('albumInlineDailyCount')?.value, 10) || 1;
             const count = Math.min(Math.max(1, countInput), mediaList.length);
             const orderInput = document.querySelector('input[name="albumInlineRotationOrder"]:checked');
             const order = orderInput ? orderInput.value : 'sequential';
+
+            const album = currentEditingAlbumId ? allAlbums.find(a => a.id === currentEditingAlbumId) : null;
+            if (
+                album &&
+                album.schedule &&
+                album.schedule.mode === 'daily_rotation' &&
+                Number(album.schedule.dailyCount || 1) === countInput &&
+                (album.schedule.rotationOrder || 'sequential') === order &&
+                Array.isArray(album.schedule.activeRotationFiles) &&
+                album.schedule.activeRotationFiles.length > 0
+            ) {
+                const validActive = album.schedule.activeRotationFiles.filter(fn => currentInlineAlbumMedia.has(fn));
+                if (validActive.length === count) {
+                    return new Set(validActive);
+                }
+            }
 
             if (order === 'sequential') {
                 let startIdx = (album && album.schedule && parseInt(album.schedule.sequentialIndex, 10)) || 0;
@@ -7221,8 +7229,9 @@
             const id = document.getElementById('albumInlineId').value;
             const name = document.getElementById('albumInlineName').value.trim();
             const existingAlbum = id ? allAlbums.find(a => a.id === id) : null;
-            const isActive = existingAlbum ? Boolean(existingAlbum.isActive) : true;
             const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
+            const wasDaily = Boolean(existingAlbum && existingAlbum.schedule && existingAlbum.schedule.mode === 'daily_rotation');
+            const isActive = isDaily ? true : (wasDaily ? false : Boolean(existingAlbum && existingAlbum.isActive));
             const mode = isDaily ? 'daily_rotation' : 'all';
             const dailyCount = parseInt(document.getElementById('albumInlineDailyCount').value, 10) || 1;
             const orderInput = document.querySelector('input[name="albumInlineRotationOrder"]:checked');
@@ -7302,10 +7311,14 @@
                 }
 
                 setAlbumTitleEditMode(false);
+                renderAlbumCurrentMediaGrid();
                 albumInitialSnapshot = takeAlbumSnapshot();
                 setAlbumSaveButtonsVisibility(false);
                 showAlbumSaveFeedback('Değişiklikler kaydedildi');
                 loadDashboardStats();
+                if (typeof loadStreamStatus === 'function') {
+                    loadStreamStatus();
+                }
             } catch (err) {
                 errorEl.style.display = 'block';
                 errorEl.innerText = 'Sunucuya bağlanılamadı: ' + err.message;

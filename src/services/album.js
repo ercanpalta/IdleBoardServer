@@ -57,9 +57,27 @@ function notifyPlaylistChanged() {
         const playlist = require('./playlist');
         const broadcast = require('./broadcast');
         const slideshow = require('./slideshow');
+        const state = require('../state');
+
+        const activeList = playlist.getActiveSelectedImages();
         playlist.broadcastActiveImages();
+
+        if (activeList.length === 0) {
+            broadcast.clearCurrentBroadcast();
+        } else if (!state.lastBroadcast.fileName || !activeList.includes(state.lastBroadcast.fileName)) {
+            state.currentImageIndex = 1 % activeList.length;
+            if (!state.isPlaybackPaused && !state.isImagePinned) {
+                slideshow.broadcastImage(activeList[0]);
+            } else {
+                state.lastBroadcast = { fileName: activeList[0], time: Date.now() };
+                broadcast.broadcastStreamStatus({ currentImage: activeList[0] });
+            }
+        } else {
+            slideshow.restartSlideshowTimer();
+            broadcast.broadcastStreamStatus({ currentImage: state.lastBroadcast.fileName });
+        }
+
         broadcast.broadcastDashboardUpdate();
-        slideshow.restartSlideshowTimer();
     } catch (err) {
         console.error('[!] Albüm değişikliği bildiriminde hata:', err.message);
     } finally {
@@ -331,7 +349,8 @@ function updateAlbum(id, data) {
     current.updatedAt = new Date().toISOString();
 
     if (current.isActive && current.schedule.mode === 'daily_rotation') {
-        computeDailyRotation(current, getTodayDateString(), true);
+        const shouldForce = data.schedule !== undefined || data.mediaFiles !== undefined || data.isActive !== undefined;
+        computeDailyRotation(current, getTodayDateString(), shouldForce);
     }
 
     saveAlbums(cachedAlbums);
