@@ -3569,7 +3569,7 @@
                                 <span>Albüm Ayarları</span>
                                 <svg class="icon album-settings-chevron"><use href="#icon-chevron-down"></use></svg>
                             </button>
-                            <div id="albumSettingsPopover" class="album-settings-popover" role="dialog" aria-label="Albüm Ayarları" style="display: none;">
+                            <div id="albumSettingsPopover" class="album-settings-popover" role="dialog" aria-label="Albüm Ayarları" style="display: none;" onclick="event.stopPropagation()">
                                 <div class="album-inline-settings-card album-popover-card">
                                     <div class="album-sidebar-header">
                                         <svg class="icon"><use href="#icon-settings"></use></svg>
@@ -6167,7 +6167,7 @@
             footer.style.display = (showSave || showFeedback) ? 'flex' : 'none';
         }
 
-        function showAlbumSaveFeedback(message = 'Değişiklikler kaydedildi') {
+        function showAlbumSaveFeedback(message = 'Değişiklikler kaydedildi', autoClosePopover = true) {
             const el = document.getElementById('albumInlineSaveFeedback');
             const textEl = document.getElementById('albumInlineSaveFeedbackText');
             if (!el) return;
@@ -6181,7 +6181,10 @@
                 el.style.display = 'none';
                 albumSaveFeedbackTimer = null;
                 syncAlbumSettingsPopoverFooter();
-            }, 3000);
+                if (autoClosePopover) {
+                    closeAlbumSettingsPopover();
+                }
+            }, 1500);
         }
 
         function hideAlbumSaveFeedback() {
@@ -6560,6 +6563,7 @@
         }
 
         function closeAlbumSettingsPopover() {
+            hideAlbumSaveFeedback();
             const popover = document.getElementById('albumSettingsPopover');
             const trigger = document.getElementById('btnToggleAlbumSettingsPopover');
             if (popover) popover.style.display = 'none';
@@ -6573,7 +6577,8 @@
             const popover = document.getElementById('albumSettingsPopover');
             if (!popover || popover.style.display !== 'block') return;
             const wrap = document.getElementById('albumSettingsPopoverWrap');
-            if (wrap && wrap.contains(event.target)) return;
+            const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+            if (wrap && (wrap.contains(event.target) || path.includes(wrap))) return;
             if (event.target && event.target.closest && event.target.closest('#albumConfirmModal')) return;
             closeAlbumSettingsPopover();
         });
