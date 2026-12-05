@@ -2463,8 +2463,8 @@
 
         /* Albüm Detay / Düzenleme (Aynı Düzlemde Galeri) */
         .album-inline-toolbar {
-            display: flex;
-            justify-content: space-between;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
             align-items: center;
             gap: 16px;
             padding: 12px 16px;
@@ -2472,18 +2472,20 @@
             border: 1px solid #e2e8f0;
             border-radius: 12px;
             margin-bottom: 16px;
-            flex-wrap: wrap;
         }
         .album-inline-nav {
             display: flex;
             align-items: center;
+            justify-content: flex-start;
             gap: 14px;
             flex-wrap: wrap;
         }
         .album-inline-heading-wrap {
             display: flex;
             align-items: center;
+            justify-content: center;
             gap: 8px;
+            min-width: 0;
         }
         .album-inline-title {
             margin: 0;
@@ -2554,7 +2556,19 @@
         .album-inline-actions {
             display: flex;
             align-items: center;
+            justify-content: flex-end;
             gap: 10px;
+            flex-wrap: wrap;
+        }
+        @media (max-width: 720px) {
+            .album-inline-toolbar {
+                grid-template-columns: 1fr;
+                justify-items: center;
+            }
+            .album-inline-nav,
+            .album-inline-actions {
+                justify-content: center;
+            }
         }
         .btn-danger-soft {
             background: #fef2f2 !important;
@@ -3439,14 +3453,13 @@
                             <svg class="icon"><use href="#icon-chevron-left"></use></svg>
                             <span>Albümlere Dön</span>
                         </button>
-                        <div class="album-inline-heading-wrap">
-                            <h2 id="albumInlineTitle" class="album-inline-title">Albümü Düzenle</h2>
-                            <input type="text" id="albumInlineName" class="album-inline-title-input" placeholder="Albüm adı girin..." maxlength="100" style="display: none;" oninput="handleAlbumInlineNameInput()" onkeydown="handleAlbumInlineNameKeydown(event)">
-                            <button id="btnToggleAlbumTitleEdit" type="button" class="album-title-icon-btn" onclick="toggleAlbumTitleEdit()" title="Albüm adını düzenle" aria-label="Albüm adını düzenle">
-                                <svg class="icon"><use id="albumTitleEditIconUse" href="#icon-edit"></use></svg>
-                            </button>
-                            <span id="albumInlineMediaCountBadge" class="tab-pill">0 Medya</span>
-                        </div>
+                    </div>
+                    <div class="album-inline-heading-wrap">
+                        <h2 id="albumInlineTitle" class="album-inline-title">Albümü Düzenle</h2>
+                        <input type="text" id="albumInlineName" class="album-inline-title-input" placeholder="Albüm adı girin..." maxlength="100" style="display: none;" oninput="handleAlbumInlineNameInput()" onkeydown="handleAlbumInlineNameKeydown(event)">
+                        <button id="btnToggleAlbumTitleEdit" type="button" class="album-title-icon-btn" onclick="toggleAlbumTitleEdit()" title="Albüm adını düzenle" aria-label="Albüm adını düzenle">
+                            <svg class="icon"><use id="albumTitleEditIconUse" href="#icon-edit"></use></svg>
+                        </button>
                     </div>
                     <div class="album-inline-actions">
                         <button id="btnDeleteAlbumInline" class="btn btn-back btn-danger-soft" type="button" onclick="deleteCurrentAlbumInline()" style="display: none;">
@@ -6460,10 +6473,6 @@
 
         function updateAlbumInlineSelectedBadge() {
             const count = currentInlineAlbumMedia.size;
-            const badge = document.getElementById('albumInlineMediaCountBadge');
-            if (badge) {
-                badge.innerText = `${count} Medya`;
-            }
             const contentsBadge = document.getElementById('albumContentsCountBadge');
             if (contentsBadge) {
                 contentsBadge.innerText = `${count} Medya`;
