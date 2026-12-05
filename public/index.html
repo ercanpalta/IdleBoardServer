@@ -6062,20 +6062,24 @@
             const albumSelected = Array.isArray(album.selectedMediaFiles)
                 ? album.selectedMediaFiles.filter(fn => mediaFiles.includes(fn))
                 : [];
+            const gallerySelectedInAlbum = mediaFiles.filter(fn => savedSelection && savedSelection.has(fn));
+            const effectiveSelected = [...new Set([...albumSelected, ...gallerySelectedInAlbum])];
             const dailyActiveCount = (album.schedule && Array.isArray(album.schedule.activeRotationFiles))
                 ? album.schedule.activeRotationFiles.filter(fn => mediaFiles.includes(fn)).length
                 : (album.activeMediaCount || 0);
 
             const hasSelectedMedia = isDaily
                 ? (mediaFiles.length > 0)
-                : (albumSelected.length > 0);
+                : (effectiveSelected.length > 0);
 
-            const hasLiveMedia = Boolean(album.isActive) && (isDaily ? (dailyActiveCount > 0 || mediaFiles.length > 0) : albumSelected.length > 0);
+            const hasLiveMedia = Boolean(album.isActive) && (isDaily ? (dailyActiveCount > 0 || mediaFiles.length > 0) : effectiveSelected.length > 0);
 
             return {
                 isDaily,
                 mediaFiles,
                 albumSelected,
+                gallerySelectedInAlbum,
+                effectiveSelected,
                 hasLiveMedia,
                 canActivate: hasSelectedMedia
             };
@@ -6548,8 +6552,10 @@
             const albumSavedList = (isEdit && album && Array.isArray(album.selectedMediaFiles))
                 ? album.selectedMediaFiles.filter(fn => currentInlineAlbumMedia.has(fn))
                 : [];
-            currentAlbumSavedSelection = new Set(albumSavedList);
-            currentAlbumWorkingSelection = new Set(albumSavedList);
+            const gallerySelectedInAlbum = [...currentInlineAlbumMedia].filter(fn => savedSelection && savedSelection.has(fn));
+            const mergedAlbumSelected = [...new Set([...albumSavedList, ...gallerySelectedInAlbum])];
+            currentAlbumSavedSelection = new Set(mergedAlbumSelected);
+            currentAlbumWorkingSelection = new Set(mergedAlbumSelected);
             currentAlbumDeleteSelection.clear();
 
             const upStatus = document.getElementById('albumUploadStatus');
@@ -6662,13 +6668,17 @@
 
             if (checkboxEl) checkboxEl.disabled = true;
             try {
+                const bodyPayload = { isActive: wantsOn };
+                if (wantsOn && !liveInfo.isDaily && liveInfo.albumSelected.length === 0 && liveInfo.effectiveSelected.length > 0) {
+                    bodyPayload.selectedMediaFiles = liveInfo.effectiveSelected;
+                }
                 const res = await fetch(`/api/albums/${encodeURIComponent(id)}`, {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
                         ...getAuthHeaders()
                     },
-                    body: JSON.stringify({ isActive: wantsOn })
+                    body: JSON.stringify(bodyPayload)
                 });
                 if (handleApiError(res)) return;
                 const data = await res.json();
@@ -6859,6 +6869,35 @@
 
                     currentAlbumWorkingSelection.clear();
                     currentAlbumSavedSelection.clear();
+                    if (savedSelection) {
+                        let galChanged = false;
+                        for (const fn of currentInlineAlbumMedia) {
+                            if (savedSelection.has(fn)) {
+                                savedSelection.delete(fn);
+                                galChanged = true;
+                            }
+                        }
+                        if (galChanged) {
+                            try {
+                                const galRes = await fetch('/api/gallery/selection', {
+                                    method: 'PUT',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        ...getAuthHeaders()
+                                    },
+                                    body: JSON.stringify({ selectedImages: Array.from(savedSelection) })
+                                });
+                                if (galRes.ok) {
+                                    const galData = await galRes.json();
+                                    if (galData && galData.success && Array.isArray(galData.selectedImages)) {
+                                        savedSelection = new Set(galData.selectedImages);
+                                    }
+                                }
+                            } catch (err) {
+                                console.error('Galeri seçimi sıfırlanamadı:', err);
+                            }
+                        }
+                    }
                     const id = document.getElementById('albumInlineId')?.value || '';
                     if (id) {
                         try {
@@ -7160,6 +7199,36 @@
             if (saveButton) saveButton.disabled = true;
 
             try {
+                // Tüm Medya'dan seçili olup albüm içinden kapatılan görselleri Tüm Medya'dan da kaldır
+                const deselectedFromGallery = [...currentInlineAlbumMedia].filter(
+                    fn => savedSelection && savedSelection.has(fn) && !currentAlbumWorkingSelection.has(fn)
+                );
+                if (deselectedFromGallery.length > 0) {
+                    const nextGallerySelection = new Set(savedSelection);
+                    for (const fn of deselectedFromGallery) {
+                        nextGallerySelection.delete(fn);
+                    }
+                    const galRes = await fetch('/api/gallery/selection', {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...getAuthHeaders()
+                        },
+                        body: JSON.stringify({ selectedImages: Array.from(nextGallerySelection) })
+                    });
+                    if (handleApiError(galRes)) return;
+                    const galData = await galRes.json();
+                    if (galRes.ok && galData && galData.success && Array.isArray(galData.selectedImages)) {
+                        savedSelection = new Set(galData.selectedImages);
+                    }
+                }
+
+                const existingAlbum = allAlbums.find(a => a.id === id);
+                // Albüm yayında değilken yapılan seçimler albümü otomatik yayına almasın (Tüm Medya'da seçili görünmesin)
+                const nextIsActive = selectedMediaFiles.length === 0
+                    ? false
+                    : Boolean(existingAlbum && existingAlbum.isActive);
+
                 const res = await fetch(`/api/albums/${encodeURIComponent(id)}`, {
                     method: 'PUT',
                     headers: {
@@ -7168,7 +7237,7 @@
                     },
                     body: JSON.stringify({
                         selectedMediaFiles,
-                        isActive: selectedMediaFiles.length > 0
+                        isActive: nextIsActive
                     })
                 });
                 if (handleApiError(res)) return;
@@ -7185,11 +7254,13 @@
                     syncAlbumInlinePublishToggle(data.album);
                 }
 
-                const persistedList = (data.album && Array.isArray(data.album.selectedMediaFiles))
+                const persistedOwn = (data.album && Array.isArray(data.album.selectedMediaFiles))
                     ? data.album.selectedMediaFiles.filter(fn => currentInlineAlbumMedia.has(fn))
                     : selectedMediaFiles;
-                currentAlbumSavedSelection = new Set(persistedList);
-                currentAlbumWorkingSelection = new Set(persistedList);
+                const persistedGallery = [...currentInlineAlbumMedia].filter(fn => savedSelection && savedSelection.has(fn));
+                const mergedPersisted = [...new Set([...persistedOwn, ...persistedGallery])];
+                currentAlbumSavedSelection = new Set(mergedPersisted);
+                currentAlbumWorkingSelection = new Set(mergedPersisted);
 
                 if (saveButton) {
                     saveButton.hidden = true;
@@ -7928,13 +7999,17 @@
             }
 
             try {
+                const bodyPayload = { isActive: wantsOn };
+                if (wantsOn && !liveInfo.isDaily && liveInfo.albumSelected.length === 0 && liveInfo.effectiveSelected.length > 0) {
+                    bodyPayload.selectedMediaFiles = liveInfo.effectiveSelected;
+                }
                 const res = await fetch(`/api/albums/${encodeURIComponent(albumId)}`, {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
                         ...getAuthHeaders()
                     },
-                    body: JSON.stringify({ isActive: wantsOn })
+                    body: JSON.stringify(bodyPayload)
                 });
                 if (handleApiError(res)) return;
                 const data = await res.json();
