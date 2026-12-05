@@ -3485,7 +3485,7 @@
             </div>
             <div class="gallery-toolbar">
                 <button class="btn btn-secondary" type="button" onclick="setAllGalleryImages(true)">Tümünü Seç</button>
-                <button class="btn-back" type="button" onclick="setAllGalleryImages(false)">Seçimi Temizle</button>
+                <button id="clearGallerySelectionButton" class="btn-back" type="button" onclick="setAllGalleryImages(false)" hidden>Seçimi Temizle</button>
                 <button id="saveGallerySelectionButton" class="btn" type="button" onclick="saveGallerySelection()" hidden>
                     <svg class="icon"><use href="#icon-check"></use></svg>
                     <span>Seçimi Kaydet</span>
@@ -3579,7 +3579,7 @@
                             <!-- Albüm Medya Araç Çubuğu (Tümünü Seç / Seçimi Temizle / Seçimi Kaydet / Seçili Sayısı) -->
                             <div class="gallery-toolbar" style="margin-bottom: 14px;">
                                 <button class="btn btn-secondary" type="button" onclick="setAllAlbumMediaSelection(true)">Tümünü Seç</button>
-                                <button class="btn-back" type="button" onclick="setAllAlbumMediaSelection(false)">Seçimi Temizle</button>
+                                <button id="clearAlbumSelectionButton" class="btn-back" type="button" onclick="setAllAlbumMediaSelection(false)" hidden>Seçimi Temizle</button>
                                 <button id="saveAlbumSelectionButton" class="btn" type="button" onclick="saveAlbumSelection()" hidden>
                                     <svg class="icon"><use href="#icon-check"></use></svg>
                                     <span>Seçimi Kaydet</span>
@@ -3611,7 +3611,7 @@
                                 </div>
                                 <div class="gallery-toolbar-actions">
                                     <button class="btn btn-secondary btn-sm" type="button" onclick="selectAllAlbumInlineMedia(true)">Tümünü Seç</button>
-                                    <button class="btn-back btn-sm" type="button" onclick="selectAllAlbumInlineMedia(false)">Seçimi Temizle</button>
+                                    <button id="clearAlbumPickerSelectionButton" class="btn-back btn-sm" type="button" onclick="selectAllAlbumInlineMedia(false)" hidden>Seçimi Temizle</button>
                                     <button id="btnCompleteAlbumSelection" class="btn btn-primary btn-sm" type="button" onclick="closeAlbumMediaPicker()">
                                         <svg class="icon"><use href="#icon-check"></use></svg>
                                         <span id="btnCompleteAlbumSelectionText">Seçimi Tamamla</span>
@@ -5782,6 +5782,8 @@
                         </button>
                     </div>
                 `;
+                const clearGalleryBtn = document.getElementById('clearGallerySelectionButton');
+                if (clearGalleryBtn) clearGalleryBtn.hidden = true;
                 return;
             }
 
@@ -5859,6 +5861,10 @@
                 setGalleryImageVisibility(card, isVisible);
                 grid.appendChild(card);
             });
+            const clearGalleryBtn = document.getElementById('clearGallerySelectionButton');
+            if (clearGalleryBtn) {
+                clearGalleryBtn.hidden = getSelectedGalleryImages().length === 0;
+            }
         }
 
         function setGalleryImageVisibility(card, isVisible) {
@@ -5895,6 +5901,10 @@
             const saveButton = document.getElementById('saveGallerySelectionButton');
             saveButton.hidden = !galleryDirty;
             saveButton.disabled = !galleryDirty;
+            const clearButton = document.getElementById('clearGallerySelectionButton');
+            if (clearButton) {
+                clearButton.hidden = selectedImages.length === 0;
+            }
         }
 
         function setAllGalleryImages(checked) {
@@ -6654,10 +6664,14 @@
         }
 
         function updateAlbumPickerButtonText() {
+            const count = currentInlineAlbumMedia.size;
             const textEl = document.getElementById('btnCompleteAlbumSelectionText');
             if (textEl) {
-                const count = currentInlineAlbumMedia.size;
                 textEl.innerText = count > 0 ? `Seçimi Tamamla (${count} Medya)` : 'Seçimi Tamamla';
+            }
+            const clearPickerBtn = document.getElementById('clearAlbumPickerSelectionButton');
+            if (clearPickerBtn) {
+                clearPickerBtn.hidden = count === 0;
             }
         }
 
@@ -6837,6 +6851,15 @@
             }
         }
 
+        function updateAlbumClearSelectionButton() {
+            const clearBtn = document.getElementById('clearAlbumSelectionButton');
+            if (!clearBtn) return;
+            const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
+            const hasDeleteSelection = currentAlbumDeleteSelection.size > 0;
+            const hasStreamSelection = !isDaily && currentAlbumWorkingSelection.size > 0;
+            clearBtn.hidden = !(hasDeleteSelection || hasStreamSelection);
+        }
+
         function updateAlbumMediaSelectionStatus() {
             const statusEl = document.getElementById('albumMediaSelectionStatus');
             const saveButton = document.getElementById('saveAlbumSelectionButton');
@@ -6873,6 +6896,7 @@
                     saveButton.disabled = !isDirty;
                 }
             }
+            updateAlbumClearSelectionButton();
         }
 
         async function saveAlbumSelection() {
@@ -7173,6 +7197,7 @@
             if (textEl) {
                 textEl.innerText = count > 0 ? `Seçilenleri Sil (${count})` : 'Seçilenleri Sil';
             }
+            updateAlbumClearSelectionButton();
         }
 
         function toggleAlbumMediaDeleteSelection(fileName, card, deleteButton) {
