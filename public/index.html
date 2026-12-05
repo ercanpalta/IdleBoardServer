@@ -2562,15 +2562,20 @@
         .album-save-feedback {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 6px;
-            font-size: 13px;
+            font-size: 13.5px;
             font-weight: 600;
             color: #059669;
             background: #ecfdf5;
             border: 1px solid #a7f3d0;
-            padding: 6px 12px;
+            padding: 0 var(--space-4);
             border-radius: 8px;
             white-space: nowrap;
+            line-height: 1.25;
+            box-sizing: border-box;
+            height: var(--control-height);
+            min-height: var(--control-height);
         }
         .album-save-feedback .icon {
             width: 15px;
@@ -2582,6 +2587,12 @@
             justify-content: flex-end;
             gap: 10px;
             flex-wrap: wrap;
+        }
+        .album-inline-actions .btn,
+        .album-inline-actions .album-save-feedback {
+            height: var(--control-height);
+            min-height: var(--control-height);
+            box-sizing: border-box;
         }
         @media (max-width: 720px) {
             .album-inline-toolbar {
@@ -3487,10 +3498,6 @@
                         </button>
                     </div>
                     <div class="album-inline-actions">
-                        <span id="albumInlineSaveFeedback" class="album-save-feedback" role="status" aria-live="polite" style="display: none;">
-                            <svg class="icon"><use href="#icon-check"></use></svg>
-                            <span id="albumInlineSaveFeedbackText">Değişiklikler kaydedildi</span>
-                        </span>
                         <button id="btnDeleteAlbumInline" class="btn btn-back btn-danger-soft" type="button" onclick="deleteCurrentAlbumInline()" style="display: none;">
                             <svg class="icon"><use href="#icon-trash"></use></svg>
                             <span>Albümü Sil</span>
@@ -3499,6 +3506,10 @@
                             <svg class="icon"><use href="#icon-check"></use></svg>
                             <span>Değişiklikleri Kaydet</span>
                         </button>
+                        <span id="albumInlineSaveFeedback" class="album-save-feedback" role="status" aria-live="polite" style="display: none;">
+                            <svg class="icon"><use href="#icon-check"></use></svg>
+                            <span id="albumInlineSaveFeedbackText">Değişiklikler kaydedildi</span>
+                        </span>
                     </div>
                 </div>
 
