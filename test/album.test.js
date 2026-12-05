@@ -313,4 +313,65 @@ test('Playlist Entegrasyonu: Günlük rotasyon aktifleştirildiğinde seçilen g
     const beforeRename = [...updated.schedule.activeRotationFiles];
     const renamed = albumService.updateAlbum(created.id, { name: 'Günlük Canlı Test Yeni Ad' });
     assert.deepStrictEqual(renamed.schedule.activeRotationFiles, beforeRename);
+
+    // Günlük rotasyonlu albüm kapatılıp tekrar açıldığında aynı rotasyon seçimleri korunmalı
+    albumService.updateAlbum(created.id, { isActive: false });
+    assert.strictEqual(playlist.getActiveSelectedImages().length, 0);
+    const reopenedDaily = albumService.updateAlbum(created.id, { isActive: true });
+    assert.deepStrictEqual(reopenedDaily.schedule.activeRotationFiles, beforeRename);
+    assert.deepStrictEqual(playlist.getActiveSelectedImages(), beforeRename);
+});
+
+test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıldığında korunur ve açıldığında tekrar yayınlanır', (t) => {
+    let realImages = [];
+    try {
+        realImages = fs.readdirSync(cfg.IMAGES_DIR).filter(f => /\.(jpg|jpeg|png|webp)$/i.test(f));
+    } catch (e) {}
+
+    if (realImages.length < 2) {
+        return;
+    }
+
+    const imgA = realImages[0];
+    const imgB = realImages[1];
+
+    const backupSelection = new Set(state.selectedImageFiles);
+    const backupLastBroadcast = { ...state.lastBroadcast };
+    const backupAlbums = [...albumService.loadAlbums()];
+
+    albumService.saveAlbums([]);
+    state.selectedImageFiles = new Set();
+    state.lastBroadcast = { fileName: null, time: null };
+
+    const created = albumService.createAlbum({
+        name: 'Manuel Seçim Koruma Testi',
+        mediaFiles: [imgA, imgB],
+        selectedMediaFiles: [imgA],
+        isActive: true,
+        schedule: { mode: 'all', dailyCount: 1, rotationOrder: 'sequential' }
+    });
+
+    t.after(() => {
+        try { albumService.deleteAlbum(created.id); } catch (e) {}
+        albumService.saveAlbums(backupAlbums);
+        state.selectedImageFiles = backupSelection;
+        state.lastBroadcast = backupLastBroadcast;
+        if (state.slideshowTimer) {
+            clearTimeout(state.slideshowTimer);
+            state.slideshowTimer = null;
+        }
+    });
+
+    // Yalnızca seçilen imgA yayında olmalı
+    assert.deepStrictEqual(playlist.getActiveSelectedImages(), [imgA]);
+
+    // Yayın kapatıldığında akıştan çıkmalı ama selectedMediaFiles korunmalı
+    const paused = albumService.updateAlbum(created.id, { isActive: false });
+    assert.deepStrictEqual(paused.selectedMediaFiles, [imgA]);
+    assert.strictEqual(playlist.getActiveSelectedImages().length, 0);
+
+    // Yayın tekrar açıldığında aynı imgA seçimi otomatik olarak geri gelmeli
+    const resumed = albumService.updateAlbum(created.id, { isActive: true });
+    assert.deepStrictEqual(resumed.selectedMediaFiles, [imgA]);
+    assert.deepStrictEqual(playlist.getActiveSelectedImages(), [imgA]);
 });
