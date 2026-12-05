@@ -685,7 +685,7 @@
             .dashboard-view { max-width: none; }
             .gallery-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .gallery-toolbar > button { width: 100%; white-space: normal; }
-            #saveGallerySelectionButton, #saveAlbumSelectionButton { grid-column: 1 / -1; }
+            #saveGallerySelectionButton, #saveAlbumSelectionButton, #deleteAlbumSelectedMediaButton { grid-column: 1 / -1; }
             .gallery-status { grid-column: 1 / -1; min-width: 0; }
             #imageGrid.grid, #albumCurrentMediaGrid.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             #imageGrid .gallery-card, #albumCurrentMediaGrid .gallery-card { display: block; aspect-ratio: 16 / 9; }
@@ -2841,6 +2841,41 @@
             transform: translateY(-2px);
             box-shadow: 0 6px 16px rgba(0,0,0,0.08);
         }
+        .album-current-media-card.is-marked-delete {
+            border-color: #ef4444 !important;
+            box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25) !important;
+        }
+        .album-current-media-card.is-marked-delete > img {
+            opacity: 0.68;
+        }
+        .album-delete-mark-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: #dc2626;
+            color: #ffffff;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            z-index: 4;
+            box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35);
+            pointer-events: none;
+            display: none;
+        }
+        .album-current-media-card.is-marked-delete .album-delete-mark-badge {
+            display: inline-flex;
+            align-items: center;
+        }
+        .album-current-media-card .btn-delete.is-delete-selected {
+            background: #dc2626 !important;
+            color: #ffffff !important;
+            border-color: #dc2626 !important;
+        }
+        .album-current-media-card .btn-delete.is-delete-selected:hover {
+            background: #b91c1c !important;
+            border-color: #b91c1c !important;
+        }
         .album-media-remove-btn {
             position: absolute;
             top: 8px;
@@ -3548,6 +3583,10 @@
                                 <button id="saveAlbumSelectionButton" class="btn" type="button" onclick="saveAlbumSelection()" hidden>
                                     <svg class="icon"><use href="#icon-check"></use></svg>
                                     <span>Seçimi Kaydet</span>
+                                </button>
+                                <button id="deleteAlbumSelectedMediaButton" class="btn btn-danger-soft" type="button" onclick="confirmDeleteSelectedAlbumMedia()" hidden>
+                                    <svg class="icon"><use href="#icon-trash"></use></svg>
+                                    <span id="deleteAlbumSelectedMediaText">Seçilenleri Sil</span>
                                 </button>
                                 <span id="albumMediaSelectionStatus" class="gallery-status" role="status" aria-live="polite">0 / 0 görsel seçili</span>
                                 <span id="albumContentsCountBadge" class="tab-pill" style="font-size: 12px; margin-left: auto;">0 Medya</span>
@@ -6067,6 +6106,7 @@
         let currentEditingAlbumId = null;
         let albumInitialSnapshot = null;
         let currentAlbumWorkingSelection = new Set();
+        let currentAlbumDeleteSelection = new Set();
         let isEditingAlbumTitle = false;
         let albumSaveFeedbackTimer = null;
 
@@ -6367,6 +6407,7 @@
 
             currentInlineAlbumMedia = new Set(isEdit && album && Array.isArray(album.mediaFiles) ? album.mediaFiles : []);
             currentAlbumWorkingSelection = new Set([...currentInlineAlbumMedia].filter(fn => savedSelection && savedSelection.has(fn)));
+            currentAlbumDeleteSelection.clear();
 
             const upStatus = document.getElementById('albumUploadStatus');
             if (upStatus) upStatus.innerText = '';
@@ -6374,6 +6415,11 @@
             if (saveSelectionBtn) {
                 saveSelectionBtn.hidden = true;
                 saveSelectionBtn.disabled = true;
+            }
+            const deleteSelectedBtn = document.getElementById('deleteAlbumSelectedMediaButton');
+            if (deleteSelectedBtn) {
+                deleteSelectedBtn.hidden = true;
+                deleteSelectedBtn.disabled = false;
             }
 
             if (!savedSelection || savedSelection.size === 0 || !Array.isArray(galleryImages) || galleryImages.length === 0) {
@@ -6413,10 +6459,16 @@
             currentEditingAlbumId = null;
             albumInitialSnapshot = null;
             currentAlbumWorkingSelection.clear();
+            currentAlbumDeleteSelection.clear();
             const saveSelectionBtn = document.getElementById('saveAlbumSelectionButton');
             if (saveSelectionBtn) {
                 saveSelectionBtn.hidden = true;
                 saveSelectionBtn.disabled = true;
+            }
+            const deleteSelectedBtn = document.getElementById('deleteAlbumSelectedMediaButton');
+            if (deleteSelectedBtn) {
+                deleteSelectedBtn.hidden = true;
+                deleteSelectedBtn.disabled = false;
             }
             setAlbumSaveButtonsVisibility(false);
             loadAlbumsList();
@@ -6445,6 +6497,7 @@
             iconBg = 'rgba(245, 158, 11, 0.12)',
             message = '',
             confirmText = 'Rotasyonu Aç',
+            confirmColor = 'var(--color-primary, #0891b2)',
             cancelText = 'Vazgeç'
         } = {}) {
             return new Promise((resolve) => {
@@ -6471,6 +6524,8 @@
                 if (cancelBtn) cancelBtn.innerText = cancelText;
 
                 if (confirmBtn) {
+                    confirmBtn.style.background = confirmColor;
+                    confirmBtn.style.borderColor = confirmColor;
                     confirmBtn.onclick = () => {
                         closeAlbumConfirmModal(true);
                     };
@@ -6921,6 +6976,7 @@
             if (!grid) return;
             updateAlbumInlineSelectedBadge();
             updateAlbumMediaSelectionStatus();
+            updateAlbumDeleteSelectionUI();
 
             grid.innerHTML = '';
 
@@ -6947,8 +7003,11 @@
             const fragment = document.createDocumentFragment();
             currentInlineAlbumMedia.forEach(fileName => {
                 const isSelected = isDaily ? dailyActiveSet.has(fileName) : currentAlbumWorkingSelection.has(fileName);
+                const isMarkedDelete = currentAlbumDeleteSelection.has(fileName);
                 const card = document.createElement('div');
-                card.className = 'card gallery-card album-current-media-card' + (isSelected ? ' is-selected' : '');
+                card.className = 'card gallery-card album-current-media-card'
+                    + (isSelected ? ' is-selected' : '')
+                    + (isMarkedDelete ? ' is-marked-delete' : '');
                 card.dataset.filename = fileName;
                 card.style.position = 'relative';
 
@@ -6964,6 +7023,11 @@
                     badge.innerText = '▶ ' + durStr;
                     card.appendChild(badge);
                 }
+
+                const deleteBadge = document.createElement('span');
+                deleteBadge.className = 'album-delete-mark-badge';
+                deleteBadge.innerText = 'Silinecek';
+                card.appendChild(deleteBadge);
 
                 const image = document.createElement('img');
                 image.alt = fileName;
@@ -6994,14 +7058,18 @@
                 actions.className = 'card-actions';
 
                 const deleteButton = document.createElement('button');
-                deleteButton.className = 'btn-small btn-delete';
+                deleteButton.className = 'btn-small btn-delete' + (isMarkedDelete ? ' is-delete-selected' : '');
                 deleteButton.type = 'button';
-                deleteButton.title = `Albümden sil: ${fileName}`;
-                deleteButton.setAttribute('aria-label', `Albümden sil: ${fileName}`);
+                deleteButton.setAttribute('aria-pressed', String(isMarkedDelete));
+                const delTitle = isMarkedDelete
+                    ? `Silme seçimini kaldır: ${fileName}`
+                    : `Silinmek üzere seç: ${fileName}`;
+                deleteButton.title = delTitle;
+                deleteButton.setAttribute('aria-label', delTitle);
                 deleteButton.innerHTML = '<svg class="icon"><use href="#icon-trash"></use></svg>';
                 deleteButton.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    removeMediaFromAlbum(fileName);
+                    toggleAlbumMediaDeleteSelection(fileName, card, deleteButton);
                 });
 
                 const visibilityButton = document.createElement('button');
@@ -7068,14 +7136,138 @@
             updateAlbumMediaSelectionStatus();
         }
 
-        function removeMediaFromAlbum(fileName) {
-            currentAlbumWorkingSelection.delete(fileName);
-            currentInlineAlbumMedia.delete(fileName);
+        function updateAlbumDeleteSelectionUI() {
+            for (const fn of Array.from(currentAlbumDeleteSelection)) {
+                if (!currentInlineAlbumMedia.has(fn)) {
+                    currentAlbumDeleteSelection.delete(fn);
+                }
+            }
+            const btn = document.getElementById('deleteAlbumSelectedMediaButton');
+            const textEl = document.getElementById('deleteAlbumSelectedMediaText');
+            const count = currentAlbumDeleteSelection.size;
+            if (btn) {
+                btn.hidden = count === 0;
+            }
+            if (textEl) {
+                textEl.innerText = count > 0 ? `Seçilenleri Sil (${count})` : 'Seçilenleri Sil';
+            }
+        }
+
+        function toggleAlbumMediaDeleteSelection(fileName, card, deleteButton) {
+            const isNowMarked = !currentAlbumDeleteSelection.has(fileName);
+            if (isNowMarked) {
+                currentAlbumDeleteSelection.add(fileName);
+            } else {
+                currentAlbumDeleteSelection.delete(fileName);
+            }
+
+            if (card) {
+                card.classList.toggle('is-marked-delete', isNowMarked);
+            }
+            if (deleteButton) {
+                deleteButton.classList.toggle('is-delete-selected', isNowMarked);
+                deleteButton.setAttribute('aria-pressed', String(isNowMarked));
+                const delTitle = isNowMarked
+                    ? `Silme seçimini kaldır: ${fileName}`
+                    : `Silinmek üzere seç: ${fileName}`;
+                deleteButton.title = delTitle;
+                deleteButton.setAttribute('aria-label', delTitle);
+            }
+            updateAlbumDeleteSelectionUI();
+        }
+
+        async function confirmDeleteSelectedAlbumMedia() {
+            const toRemove = Array.from(currentAlbumDeleteSelection).filter(fn => currentInlineAlbumMedia.has(fn));
+            if (toRemove.length === 0) {
+                updateAlbumDeleteSelectionUI();
+                return;
+            }
+
+            const count = toRemove.length;
+            const proceed = await showAlbumConfirmModal({
+                title: 'Albümden Kaldır',
+                icon: '#icon-trash',
+                iconColor: '#dc2626',
+                iconBg: 'rgba(239, 68, 68, 0.12)',
+                message: `Seçilen ${count} medya albümden kaldırılacak, emin misiniz? (Medya dosyaları galeride korunur.)`,
+                confirmText: 'Albümden Kaldır',
+                confirmColor: '#dc2626',
+                cancelText: 'Vazgeç'
+            });
+
+            if (!proceed) return;
+
+            const btn = document.getElementById('deleteAlbumSelectedMediaButton');
+            const id = document.getElementById('albumInlineId')?.value || '';
+            const remainingMedia = Array.from(currentInlineAlbumMedia).filter(fn => !currentAlbumDeleteSelection.has(fn));
+
+            if (id) {
+                if (btn) btn.disabled = true;
+                try {
+                    const res = await fetch(`/api/albums/${encodeURIComponent(id)}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...getAuthHeaders()
+                        },
+                        body: JSON.stringify({ mediaFiles: remainingMedia })
+                    });
+
+                    if (handleApiError(res)) return;
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                        const errorEl = document.getElementById('albumInlineError');
+                        if (errorEl) {
+                            errorEl.style.display = 'block';
+                            errorEl.innerText = (data && data.error) || 'Seçilen medyalar albümden kaldırılamadı.';
+                        }
+                        return;
+                    }
+
+                    if (data.album) {
+                        const idx = allAlbums.findIndex(a => a.id === data.album.id);
+                        if (idx !== -1) allAlbums[idx] = data.album;
+                    }
+                } catch (err) {
+                    const errorEl = document.getElementById('albumInlineError');
+                    if (errorEl) {
+                        errorEl.style.display = 'block';
+                        errorEl.innerText = 'Sunucuya bağlanılamadı: ' + err.message;
+                    }
+                    return;
+                } finally {
+                    if (btn) btn.disabled = false;
+                }
+            }
+
+            for (const fn of toRemove) {
+                currentAlbumWorkingSelection.delete(fn);
+                currentInlineAlbumMedia.delete(fn);
+                syncPickerCardState(fn);
+            }
+            currentAlbumDeleteSelection.clear();
+
+            if (id && albumInitialSnapshot) {
+                try {
+                    const snap = JSON.parse(albumInitialSnapshot);
+                    snap.mediaFiles = Array.from(currentInlineAlbumMedia).sort().join('|');
+                    albumInitialSnapshot = JSON.stringify(snap);
+                } catch (e) {}
+            }
+
             renderAlbumCurrentMediaGrid();
-            syncPickerCardState(fileName);
             updateAlbumInlineSelectedBadge();
             updateAlbumMediaSelectionStatus();
+            updateAlbumDeleteSelectionUI();
             checkAlbumDirtyState();
+
+            if (id) {
+                showAlbumSaveFeedback('Değişiklikler kaydedildi');
+                loadDashboardStats();
+                if (typeof loadStreamStatus === 'function') {
+                    loadStreamStatus();
+                }
+            }
         }
 
         function syncPickerCardState(fileName) {
