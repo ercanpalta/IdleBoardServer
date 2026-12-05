@@ -2375,9 +2375,13 @@
             font-size: 12.5px;
             font-weight: 600;
             color: #64748b;
+            transition: color 0.15s ease;
         }
         .album-card-status-text.is-active {
             color: #10b981;
+        }
+        .album-card-status-text.is-warning {
+            color: #d97706;
         }
 
         /* Kompakt Toggle Switch */
@@ -2935,6 +2939,7 @@
         html[data-theme="dark"] .album-card-meta { color: #94a3b8; }
         html[data-theme="dark"] .album-card-status-text { color: #94a3b8; }
         html[data-theme="dark"] .album-card-status-text.is-active { color: #34d399; }
+        html[data-theme="dark"] .album-card-status-text.is-warning { color: #fbbf24; }
         html[data-theme="dark"] .album-pill-mode { background: rgba(8, 145, 178, 0.18); border-color: rgba(8, 145, 178, 0.35); color: #67e8f9; }
         html[data-theme="dark"] .album-pill-count { background: #111c2e; border-color: #1e293b; color: #94a3b8; }
         html[data-theme="dark"] .album-card-footer { background: #071318; border-top-color: #16323e; }
@@ -5996,11 +6001,47 @@
             }
         }
 
+        function getAlbumCardLiveInfo(album) {
+            const mediaFiles = Array.isArray(album.mediaFiles) ? album.mediaFiles : [];
+            const isDaily = Boolean(album.schedule && album.schedule.mode === 'daily_rotation');
+            const manuallySelected = mediaFiles.filter(fn => savedSelection && savedSelection.has(fn));
+            const dailyActiveCount = (album.schedule && Array.isArray(album.schedule.activeRotationFiles))
+                ? album.schedule.activeRotationFiles.filter(fn => mediaFiles.includes(fn)).length
+                : (album.activeMediaCount || 0);
+
+            const hasLiveMedia = isDaily
+                ? ((Boolean(album.isActive) && dailyActiveCount > 0) || manuallySelected.length > 0)
+                : (manuallySelected.length > 0);
+
+            const canActivate = isDaily
+                ? (mediaFiles.length > 0)
+                : (manuallySelected.length > 0);
+
+            return {
+                isDaily,
+                mediaFiles,
+                manuallySelected,
+                hasLiveMedia,
+                canActivate
+            };
+        }
+
         async function loadAlbumsList() {
             try {
-                const res = await fetch('/api/albums', { headers: getAuthHeaders() });
-                if (handleApiError(res)) return;
-                const data = await res.json();
+                const [albRes, galRes] = await Promise.all([
+                    fetch('/api/albums', { headers: getAuthHeaders() }),
+                    fetch('/api/gallery', { headers: getAuthHeaders() }).catch(() => null)
+                ]);
+                if (handleApiError(albRes)) return;
+                if (galRes && galRes.ok) {
+                    try {
+                        const galData = await galRes.json();
+                        if (galData && Array.isArray(galData.selectedImages)) {
+                            savedSelection = new Set(galData.selectedImages);
+                        }
+                    } catch (e) {}
+                }
+                const data = await albRes.json();
                 if (data && data.success && Array.isArray(data.albums)) {
                     allAlbums = data.albums;
                     const badge = document.getElementById('tabBadgeAlbums');
@@ -6043,7 +6084,9 @@
                     : '';
 
                 const isVid = album.coverImage && isVideoExtension(album.coverImage);
-                const isDaily = album.schedule && album.schedule.mode === 'daily_rotation';
+                const liveInfo = getAlbumCardLiveInfo(album);
+                const isDaily = liveInfo.isDaily;
+                const isCardLive = liveInfo.hasLiveMedia;
                 const dailyCount = (album.schedule && album.schedule.dailyCount) || 1;
                 const totalMedia = album.totalMedia || 0;
                 const metaLine = isDaily
@@ -6070,9 +6113,9 @@
                         <p class="album-card-meta">${metaLine}</p>
                     </div>
                     <div class="album-card-footer">
-                        <span class="album-card-status-text ${album.isActive ? 'is-active' : ''}">${album.isActive ? 'Yayında' : 'Kapalı'}</span>
+                        <span class="album-card-status-text ${isCardLive ? 'is-active' : ''}">${isCardLive ? 'Yayında' : 'Kapalı'}</span>
                         <label class="toggle-switch" title="Albüm yayınını aç/kapat">
-                            <input type="checkbox" ${album.isActive ? 'checked' : ''} onchange="toggleAlbumActiveStatus('${album.id}', this)">
+                            <input type="checkbox" ${isCardLive ? 'checked' : ''} onchange="toggleAlbumActiveStatus('${album.id}', this)">
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
@@ -7681,23 +7724,115 @@
             closeAlbumInlineEditor();
         }
 
+        const albumCardWarningTimers = new Map();
+
+        function showAlbumCardStatusWarning(albumId, message = 'Seçili görsel yok') {
+            const card = document.getElementById(`album-card-${albumId}`);
+            const statusEl = card ? card.querySelector('.album-card-status-text') : null;
+            if (!statusEl) return;
+
+            if (albumCardWarningTimers.has(albumId)) {
+                clearTimeout(albumCardWarningTimers.get(albumId));
+            }
+            statusEl.classList.remove('is-active');
+            statusEl.classList.add('is-warning');
+            statusEl.innerText = message;
+
+            const timer = setTimeout(() => {
+                albumCardWarningTimers.delete(albumId);
+                const latestAlbum = allAlbums.find(a => a.id === albumId);
+                const live = latestAlbum ? getAlbumCardLiveInfo(latestAlbum).hasLiveMedia : false;
+                statusEl.classList.remove('is-warning');
+                statusEl.classList.toggle('is-active', live);
+                statusEl.innerText = live ? 'Yayında' : 'Kapalı';
+            }, 2500);
+            albumCardWarningTimers.set(albumId, timer);
+        }
+
         async function toggleAlbumActiveStatus(albumId, checkboxEl) {
+            const album = allAlbums.find(a => a.id === albumId);
+            if (!album) return;
+
+            const liveInfo = getAlbumCardLiveInfo(album);
+            const wantsOn = Boolean(checkboxEl && checkboxEl.checked);
+
+            if (wantsOn && !liveInfo.canActivate) {
+                if (checkboxEl) checkboxEl.checked = false;
+                showAlbumCardStatusWarning(albumId, 'Seçili görsel yok');
+                return;
+            }
+
             try {
-                const res = await fetch(`/api/albums/${encodeURIComponent(albumId)}/toggle`, {
-                    method: 'POST',
-                    headers: getAuthHeaders()
+                if (!wantsOn) {
+                    // Kapatılırken albüme ait manuel yayın seçimleri de temizlenir
+                    if (liveInfo.manuallySelected.length > 0 && savedSelection) {
+                        const nextSelection = new Set(savedSelection);
+                        for (const fn of liveInfo.manuallySelected) {
+                            nextSelection.delete(fn);
+                        }
+                        const selRes = await fetch('/api/gallery/selection', {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                ...getAuthHeaders()
+                            },
+                            body: JSON.stringify({ selectedImages: Array.from(nextSelection) })
+                        });
+                        if (handleApiError(selRes)) return;
+                        const selData = await selRes.json();
+                        if (selRes.ok && selData && selData.success && Array.isArray(selData.selectedImages)) {
+                            savedSelection = new Set(selData.selectedImages);
+                            document.querySelectorAll('#imageGrid .gallery-card').forEach(gc => {
+                                const fn = gc.dataset.filename;
+                                if (fn && liveInfo.mediaFiles.includes(fn)) {
+                                    setGalleryImageVisibility(gc, savedSelection.has(fn));
+                                }
+                            });
+                            if (typeof updateGallerySelectionStatus === 'function') {
+                                updateGallerySelectionStatus();
+                            }
+                        }
+                    }
+
+                    if (album.isActive) {
+                        const res = await fetch(`/api/albums/${encodeURIComponent(albumId)}`, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                ...getAuthHeaders()
+                            },
+                            body: JSON.stringify({ isActive: false })
+                        });
+                        if (handleApiError(res)) return;
+                    }
+
+                    loadAlbumsList();
+                    loadDashboardStats();
+                    if (typeof loadStreamStatus === 'function') loadStreamStatus();
+                    return;
+                }
+
+                // Açılırken (günlük rotasyonlu ve görseli olan albüm)
+                const res = await fetch(`/api/albums/${encodeURIComponent(albumId)}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...getAuthHeaders()
+                    },
+                    body: JSON.stringify({ isActive: true })
                 });
                 if (handleApiError(res)) return;
                 const data = await res.json();
                 if (data && data.success) {
                     loadAlbumsList();
                     loadDashboardStats();
+                    if (typeof loadStreamStatus === 'function') loadStreamStatus();
                 } else if (checkboxEl) {
-                    checkboxEl.checked = !checkboxEl.checked;
+                    checkboxEl.checked = false;
                 }
             } catch (err) {
                 console.error('Albüm durumu değiştirilemedi:', err);
-                if (checkboxEl) checkboxEl.checked = !checkboxEl.checked;
+                if (checkboxEl) checkboxEl.checked = !wantsOn;
             }
         }
 
