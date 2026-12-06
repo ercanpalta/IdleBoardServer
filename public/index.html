@@ -2948,11 +2948,13 @@
             transform: translateY(-2px);
             box-shadow: 0 6px 16px rgba(0,0,0,0.08);
         }
-        .album-current-media-card.is-marked-delete {
+        .album-current-media-card.is-marked-delete,
+        #imageGrid .gallery-card.is-marked-delete {
             border-color: #ef4444 !important;
             box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25) !important;
         }
-        .album-current-media-card.is-marked-delete > img {
+        .album-current-media-card.is-marked-delete > img,
+        #imageGrid .gallery-card.is-marked-delete > img {
             opacity: 0.68;
         }
         .album-delete-mark-badge {
@@ -2970,16 +2972,22 @@
             pointer-events: none;
             display: none;
         }
-        .album-current-media-card.is-marked-delete .album-delete-mark-badge {
+        #imageGrid .gallery-card.has-album-badge .album-delete-mark-badge {
+            right: 42px;
+        }
+        .album-current-media-card.is-marked-delete .album-delete-mark-badge,
+        #imageGrid .gallery-card.is-marked-delete .album-delete-mark-badge {
             display: inline-flex;
             align-items: center;
         }
-        .album-current-media-card .btn-delete.is-delete-selected {
+        .album-current-media-card .btn-delete.is-delete-selected,
+        #imageGrid .gallery-card .btn-delete.is-delete-selected {
             background: #dc2626 !important;
             color: #ffffff !important;
             border-color: #dc2626 !important;
         }
-        .album-current-media-card .btn-delete.is-delete-selected:hover {
+        .album-current-media-card .btn-delete.is-delete-selected:hover,
+        #imageGrid .gallery-card .btn-delete.is-delete-selected:hover {
             background: #b91c1c !important;
             border-color: #b91c1c !important;
         }
@@ -3605,6 +3613,10 @@
                 <button id="saveGallerySelectionButton" class="btn" type="button" onclick="saveGallerySelection()" hidden>
                     <svg class="icon"><use href="#icon-check"></use></svg>
                     <span>Seçimi Kaydet</span>
+                </button>
+                <button id="deleteGallerySelectedMediaButton" class="btn btn-danger-soft" type="button" onclick="confirmDeleteSelectedGalleryMedia()" hidden>
+                    <svg class="icon"><use href="#icon-trash"></use></svg>
+                    <span id="deleteGallerySelectedMediaText">Seçilenleri Sil</span>
                 </button>
                 <span id="galleryStatus" class="gallery-status" role="status" aria-live="polite"></span>
             </div>
@@ -4419,6 +4431,7 @@
         let galleryImages = [];
         let savedSelection = new Set();
         let activeAlbumImages = new Set();
+        let currentGalleryDeleteSelection = new Set();
         let dailyRotationLockedFiles = {};
         let mediaAlbumMap = {};
 
@@ -5995,6 +6008,7 @@
             grid.innerHTML = '';
 
             if (galleryImages.length === 0) {
+                currentGalleryDeleteSelection.clear();
                 grid.innerHTML = `
                     <div class="empty-msg empty-state">
                         <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="#icon-image"></use></svg></span>
@@ -6007,16 +6021,20 @@
                 `;
                 const clearGalleryBtn = document.getElementById('clearGallerySelectionButton');
                 if (clearGalleryBtn) clearGalleryBtn.hidden = true;
+                updateGalleryDeleteSelectionUI();
                 return;
             }
 
             galleryImages.forEach(fileName => {
+                const ownerAlbum = getMediaOwnerAlbum(fileName);
+                const isMarkedDelete = currentGalleryDeleteSelection.has(fileName);
                 const card = document.createElement('div');
-                card.className = 'card gallery-card';
+                card.className = 'card gallery-card'
+                    + (ownerAlbum ? ' has-album-badge' : '')
+                    + (isMarkedDelete ? ' is-marked-delete' : '');
                 card.dataset.filename = fileName;
                 card.style.position = 'relative';
 
-                const ownerAlbum = getMediaOwnerAlbum(fileName);
                 if (ownerAlbum) {
                     const albumBadge = document.createElement('span');
                     albumBadge.className = 'gallery-album-badge';
@@ -6030,6 +6048,11 @@
                     albumBadge.appendChild(tooltipEl);
                     card.appendChild(albumBadge);
                 }
+
+                const deleteBadge = document.createElement('span');
+                deleteBadge.className = 'album-delete-mark-badge';
+                deleteBadge.innerText = 'Silinecek';
+                card.appendChild(deleteBadge);
 
                 if (fileName.toLowerCase().endsWith('.mp4')) {
                     const meta = (window.galleryMetadata && window.galleryMetadata[fileName]) || {};
@@ -6080,12 +6103,19 @@
                 const actions = document.createElement('div');
                 actions.className = 'card-actions';
                 const deleteButton = document.createElement('button');
-                deleteButton.className = 'btn-small btn-delete';
+                deleteButton.className = 'btn-small btn-delete' + (isMarkedDelete ? ' is-delete-selected' : '');
                 deleteButton.type = 'button';
-                deleteButton.title = `Görseli sil: ${fileName}`;
-                deleteButton.setAttribute('aria-label', `Görseli sil: ${fileName}`);
+                deleteButton.setAttribute('aria-pressed', String(isMarkedDelete));
+                const delTitle = isMarkedDelete
+                    ? `Silme seçimini kaldır: ${fileName}`
+                    : `Silinmek üzere seç: ${fileName}`;
+                deleteButton.title = delTitle;
+                deleteButton.setAttribute('aria-label', delTitle);
                 deleteButton.innerHTML = '<svg class="icon"><use href="#icon-trash"></use></svg>';
-                deleteButton.addEventListener('click', () => deleteImage(fileName));
+                deleteButton.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    toggleGalleryMediaDeleteSelection(fileName, card, deleteButton);
+                });
 
                 const visibilityButton = document.createElement('button');
                 visibilityButton.className = 'btn-small btn-toggle-visibility';
@@ -6108,9 +6138,154 @@
                 setGalleryImageVisibility(card, isVisible);
                 grid.appendChild(card);
             });
+            updateGalleryDeleteSelectionUI();
+        }
+
+        function updateGalleryDeleteSelectionUI() {
+            const availableSet = new Set(galleryImages);
+            for (const fn of Array.from(currentGalleryDeleteSelection)) {
+                if (!availableSet.has(fn)) {
+                    currentGalleryDeleteSelection.delete(fn);
+                }
+            }
+            const btn = document.getElementById('deleteGallerySelectedMediaButton');
+            const textEl = document.getElementById('deleteGallerySelectedMediaText');
+            const count = currentGalleryDeleteSelection.size;
+            if (btn) {
+                btn.hidden = count === 0;
+            }
+            if (textEl) {
+                textEl.innerText = count > 0 ? `Seçilenleri Sil (${count})` : 'Seçilenleri Sil';
+            }
             const clearGalleryBtn = document.getElementById('clearGallerySelectionButton');
             if (clearGalleryBtn) {
-                clearGalleryBtn.hidden = getSelectedGalleryImages().length === 0;
+                clearGalleryBtn.hidden = getSelectedGalleryImages().length === 0 && count === 0;
+            }
+        }
+
+        function toggleGalleryMediaDeleteSelection(fileName, card, deleteButton) {
+            const isNowMarked = !currentGalleryDeleteSelection.has(fileName);
+            if (isNowMarked) {
+                currentGalleryDeleteSelection.add(fileName);
+            } else {
+                currentGalleryDeleteSelection.delete(fileName);
+            }
+
+            if (card) {
+                card.classList.toggle('is-marked-delete', isNowMarked);
+            }
+            if (deleteButton) {
+                deleteButton.classList.toggle('is-delete-selected', isNowMarked);
+                deleteButton.setAttribute('aria-pressed', String(isNowMarked));
+                const delTitle = isNowMarked
+                    ? `Silme seçimini kaldır: ${fileName}`
+                    : `Silinmek üzere seç: ${fileName}`;
+                deleteButton.title = delTitle;
+                deleteButton.setAttribute('aria-label', delTitle);
+            }
+            updateGalleryDeleteSelectionUI();
+        }
+
+        function clearGalleryDeleteSelection() {
+            currentGalleryDeleteSelection.clear();
+            document.querySelectorAll('#imageGrid .gallery-card.is-marked-delete').forEach(c => {
+                c.classList.remove('is-marked-delete');
+                const delBtn = c.querySelector('.btn-delete');
+                if (delBtn) {
+                    delBtn.classList.remove('is-delete-selected');
+                    delBtn.setAttribute('aria-pressed', 'false');
+                    const fn = c.dataset.filename || '';
+                    const delTitle = `Silinmek üzere seç: ${fn}`;
+                    delBtn.title = delTitle;
+                    delBtn.setAttribute('aria-label', delTitle);
+                }
+            });
+            updateGalleryDeleteSelectionUI();
+        }
+
+        async function confirmDeleteSelectedGalleryMedia() {
+            const toDelete = Array.from(currentGalleryDeleteSelection).filter(fn => galleryImages.includes(fn));
+            if (toDelete.length === 0) {
+                updateGalleryDeleteSelectionUI();
+                return;
+            }
+
+            if (galleryDirty) {
+                const discardChanges = await showAlbumConfirmModal({
+                    title: 'Kaydedilmemiş Değişiklikler',
+                    icon: '#icon-alert-triangle',
+                    iconColor: '#d97706',
+                    iconBg: 'rgba(245, 158, 11, 0.12)',
+                    message: 'Kaydedilmemiş seçim değişiklikleri var. Devam ederseniz bu değişiklikler silinecek, devam etmek istiyor musunuz?',
+                    confirmText: 'Devam Et',
+                    cancelText: 'Vazgeç'
+                });
+                if (!discardChanges) return;
+            }
+
+            const count = toDelete.length;
+            const hasAlbumMedia = toDelete.some(fn => Boolean(getMediaOwnerAlbum(fn)));
+            const albumNote = hasAlbumMedia
+                ? (count === 1 ? ' (Bu medya dahil olduğu albümden de kaldırılır.)' : ' (Albümlere dahil olan medyalar ilgili albümlerden de kaldırılır.)')
+                : '';
+            const message = count === 1
+                ? `"${toDelete[0]}" medyası kalıcı olarak silinecek, emin misiniz?${albumNote}`
+                : `Seçilen ${count} medya kalıcı olarak silinecek, emin misiniz?${albumNote}`;
+
+            const proceed = await showAlbumConfirmModal({
+                title: count === 1 ? 'Görseli Sil' : 'Seçilen Medyaları Sil',
+                icon: '#icon-trash',
+                iconColor: '#dc2626',
+                iconBg: 'rgba(239, 68, 68, 0.12)',
+                message,
+                confirmText: count === 1 ? 'Sil' : 'Seçilenleri Sil',
+                confirmColor: '#dc2626',
+                cancelText: 'Vazgeç'
+            });
+
+            if (!proceed) {
+                clearGalleryDeleteSelection();
+                return;
+            }
+
+            const btn = document.getElementById('deleteGallerySelectedMediaButton');
+            if (btn) btn.disabled = true;
+            const failed = [];
+
+            try {
+                for (const fn of toDelete) {
+                    try {
+                        const res = await fetch(`/api/images/${encodeURIComponent(fn)}`, {
+                            method: 'DELETE',
+                            headers: getAuthHeaders()
+                        });
+                        if (handleApiError(res)) return;
+                        if (!res.ok) {
+                            const data = await res.json().catch(() => ({}));
+                            failed.push(`${fn}: ${data.error || 'Silinemedi'}`);
+                        }
+                    } catch (err) {
+                        failed.push(`${fn}: Bağlantı hatası`);
+                    }
+                }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+
+            currentGalleryDeleteSelection.clear();
+            galleryDirty = false;
+            await loadGallery();
+            loadDashboardStats();
+            if (typeof loadStreamStatus === 'function') {
+                loadStreamStatus();
+            }
+
+            if (failed.length > 0) {
+                await showAlbumNoticeModal({
+                    title: 'Bazı Medyalar Silinemedi',
+                    message: failed.join('\n'),
+                    tone: 'danger'
+                });
             }
         }
 
@@ -6160,11 +6335,15 @@
             saveButton.disabled = !galleryDirty;
             const clearButton = document.getElementById('clearGallerySelectionButton');
             if (clearButton) {
-                clearButton.hidden = selectedImages.length === 0;
+                clearButton.hidden = selectedImages.length === 0 && currentGalleryDeleteSelection.size === 0;
             }
         }
 
         function setAllGalleryImages(checked) {
+            if (!checked && currentGalleryDeleteSelection.size > 0) {
+                clearGalleryDeleteSelection();
+                return;
+            }
             const lockedAlbumNames = new Set();
             document.querySelectorAll('#imageGrid .gallery-card').forEach(card => {
                 const fn = card.dataset.filename;
