@@ -3824,7 +3824,7 @@
                         <div id="albumPickerSection" class="album-inline-gallery-section" style="display: none;">
                             <div class="gallery-toolbar" style="margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
                                 <div class="album-inline-gallery-heading">
-                                    <button class="btn btn-secondary btn-sm" type="button" onclick="closeAlbumMediaPicker()" title="Albüme Geri Dön">
+                                    <button class="btn btn-secondary btn-sm" type="button" onclick="cancelAlbumMediaPicker()" title="Albüme Geri Dön">
                                         <svg class="icon"><use href="#icon-chevron-left"></use></svg>
                                         <span>Geri Dön</span>
                                     </button>
@@ -3836,7 +3836,7 @@
                                 <div class="gallery-toolbar-actions">
                                     <button class="btn btn-secondary btn-sm" type="button" onclick="selectAllAlbumInlineMedia(true)">Tümünü Seç</button>
                                     <button id="clearAlbumPickerSelectionButton" class="btn-back btn-sm" type="button" onclick="selectAllAlbumInlineMedia(false)" hidden>Seçimi Temizle</button>
-                                    <button id="btnCompleteAlbumSelection" class="btn btn-primary btn-sm" type="button" onclick="closeAlbumMediaPicker()">
+                                    <button id="btnCompleteAlbumSelection" class="btn btn-primary btn-sm" type="button" onclick="completeAlbumMediaPicker()">
                                         <svg class="icon"><use href="#icon-check"></use></svg>
                                         <span id="btnCompleteAlbumSelectionText">Seçimi Tamamla</span>
                                     </button>
@@ -6623,6 +6623,7 @@
         }
 
         let currentInlineAlbumMedia = new Set();
+        let pickerDraftAlbumMedia = null;
         let currentEditingAlbumId = null;
         let albumInitialSnapshot = null;
         let currentAlbumSavedSelection = new Set();
@@ -7000,6 +7001,7 @@
             if (btnDel) btnDel.style.display = isEdit ? 'inline-flex' : 'none';
 
             currentInlineAlbumMedia = new Set(isEdit && album && Array.isArray(album.mediaFiles) ? album.mediaFiles : []);
+            pickerDraftAlbumMedia = null;
             const albumSavedList = (!isDaily && isEdit && album && Array.isArray(album.selectedMediaFiles))
                 ? album.selectedMediaFiles.filter(fn => currentInlineAlbumMedia.has(fn))
                 : [];
@@ -7195,6 +7197,7 @@
             document.getElementById('albumsListView').style.display = 'block';
             currentEditingAlbumId = null;
             albumInitialSnapshot = null;
+            pickerDraftAlbumMedia = null;
             currentAlbumSavedSelection.clear();
             currentAlbumWorkingSelection.clear();
             currentAlbumDeleteSelection.clear();
@@ -7425,7 +7428,8 @@
         }
 
         function updateAlbumPickerButtonText() {
-            const count = currentInlineAlbumMedia.size;
+            const activeSet = pickerDraftAlbumMedia || currentInlineAlbumMedia;
+            const count = activeSet.size;
             const textEl = document.getElementById('btnCompleteAlbumSelectionText');
             if (textEl) {
                 textEl.innerText = count > 0 ? `Seçimi Tamamla (${count} Medya)` : 'Seçimi Tamamla';
@@ -8122,10 +8126,11 @@
         function syncPickerCardState(fileName) {
             const grid = document.getElementById('albumPickerMediaGrid');
             if (!grid) return;
+            const activeSet = pickerDraftAlbumMedia || currentInlineAlbumMedia;
             const cards = grid.querySelectorAll('.album-inline-media-card');
             for (const card of cards) {
                 if (card.dataset.filename === fileName) {
-                    const isSelected = currentInlineAlbumMedia.has(fileName);
+                    const isSelected = activeSet.has(fileName);
                     card.classList.toggle('is-selected', isSelected);
                     const statusText = card.querySelector('.album-media-select-status');
                     if (statusText) {
@@ -8153,6 +8158,9 @@
                     await loadAlbumsList();
                 }
             }
+            // Seçim taslağını mevcut albüm medyalarından kopyala; "Seçimi Tamamla" tıklanana kadar albüme uygulanmaz
+            pickerDraftAlbumMedia = new Set(currentInlineAlbumMedia);
+
             const contentsSection = document.getElementById('albumContentsSection');
             const pickerSection = document.getElementById('albumPickerSection');
             if (contentsSection) contentsSection.style.display = 'none';
@@ -8164,7 +8172,23 @@
             pickerSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
-        async function closeAlbumMediaPicker() {
+        function cancelAlbumMediaPicker() {
+            pickerDraftAlbumMedia = null;
+            const contentsSection = document.getElementById('albumContentsSection');
+            const pickerSection = document.getElementById('albumPickerSection');
+            if (pickerSection) pickerSection.style.display = 'none';
+            if (contentsSection) contentsSection.style.display = 'block';
+            updateAlbumPickerButtonText();
+            if (contentsSection) {
+                contentsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        async function completeAlbumMediaPicker() {
+            if (pickerDraftAlbumMedia) {
+                currentInlineAlbumMedia = new Set(pickerDraftAlbumMedia);
+                pickerDraftAlbumMedia = null;
+            }
             const contentsSection = document.getElementById('albumContentsSection');
             const pickerSection = document.getElementById('albumPickerSection');
             if (pickerSection) pickerSection.style.display = 'none';
@@ -8184,7 +8208,13 @@
             renderAlbumCurrentMediaGrid();
             await persistAlbumMediaFilesIfExisting();
 
-            contentsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (contentsSection) {
+                contentsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function closeAlbumMediaPicker() {
+            return cancelAlbumMediaPicker();
         }
 
         function renderAlbumPickerMediaGrid() {
@@ -8214,12 +8244,13 @@
                 return;
             }
 
+            const activeSet = pickerDraftAlbumMedia || currentInlineAlbumMedia;
             grid.innerHTML = '';
             const fragment = document.createDocumentFragment();
 
             availablePickerImages.forEach(fileName => {
                 const card = document.createElement('div');
-                const isSelected = currentInlineAlbumMedia.has(fileName);
+                const isSelected = activeSet.has(fileName);
                 card.className = `card gallery-card album-inline-media-card ${isSelected ? 'is-selected' : ''}`;
                 card.dataset.filename = fileName;
 
@@ -8261,7 +8292,10 @@
         }
 
         function toggleAlbumInlineMediaSelection(fileName, cardEl) {
-            if (!currentInlineAlbumMedia.has(fileName)) {
+            if (!pickerDraftAlbumMedia) {
+                pickerDraftAlbumMedia = new Set(currentInlineAlbumMedia);
+            }
+            if (!pickerDraftAlbumMedia.has(fileName)) {
                 const owner = getMediaOwnerAlbum(fileName, currentEditingAlbumId);
                 if (owner) {
                     showAlbumNoticeModal({
@@ -8270,11 +8304,11 @@
                     });
                     return;
                 }
-                currentInlineAlbumMedia.add(fileName);
+                pickerDraftAlbumMedia.add(fileName);
             } else {
-                currentInlineAlbumMedia.delete(fileName);
+                pickerDraftAlbumMedia.delete(fileName);
             }
-            const isSelected = currentInlineAlbumMedia.has(fileName);
+            const isSelected = pickerDraftAlbumMedia.has(fileName);
             if (cardEl) {
                 cardEl.classList.toggle('is-selected', isSelected);
                 const statusText = cardEl.querySelector('.album-media-select-status');
@@ -8286,21 +8320,23 @@
                 syncPickerCardState(fileName);
             }
             updateAlbumInlineSelectedBadge();
-            checkAlbumDirtyState();
         }
 
         function selectAllAlbumInlineMedia(selectAll) {
+            if (!pickerDraftAlbumMedia) {
+                pickerDraftAlbumMedia = new Set(currentInlineAlbumMedia);
+            }
             if (selectAll) {
-                getAvailableAlbumPickerImages().forEach(img => currentInlineAlbumMedia.add(img));
+                getAvailableAlbumPickerImages().forEach(img => pickerDraftAlbumMedia.add(img));
             } else {
-                currentInlineAlbumMedia.clear();
+                pickerDraftAlbumMedia.clear();
             }
             const grid = document.getElementById('albumPickerMediaGrid');
             if (grid) {
                 const cards = grid.querySelectorAll('.album-inline-media-card');
                 cards.forEach(card => {
                     const fileName = card.dataset.filename;
-                    const isSelected = currentInlineAlbumMedia.has(fileName);
+                    const isSelected = pickerDraftAlbumMedia.has(fileName);
                     card.classList.toggle('is-selected', isSelected);
                     const statusText = card.querySelector('.album-media-select-status');
                     if (statusText) {
@@ -8310,7 +8346,6 @@
                 });
             }
             updateAlbumInlineSelectedBadge();
-            checkAlbumDirtyState();
         }
 
         async function saveAlbumInline() {
