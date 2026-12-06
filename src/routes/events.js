@@ -64,7 +64,7 @@ router.get('/events', (req, res) => {
     const token = auth.getRequestAuthToken(req);
     const isAdmin = req.query.source === 'admin' && Boolean(auth.isTokenValid(token));
     const clientIp = remoteIp;
-    const rawVersion = typeof req.query.clientVersion === 'string' ? req.query.clientVersion.trim() : '';
+    const rawVersion = typeof req.query.clientVersion === 'string' ? req.query.clientVersion.trim().replace(/^v/i, '') : '';
     const clientVersion = /^\d+(\.\d+){0,3}$/.test(rawVersion) ? rawVersion : null;
     if (clientVersion && !isAdmin && isLanAddress(remoteIp)) {
         updateManager.setLastKnownClientVersion(clientVersion);

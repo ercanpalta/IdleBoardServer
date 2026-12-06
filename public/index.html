@@ -10830,6 +10830,9 @@
                         }
                     } else if (data.tip === 'client_count' || data.tip === 'dashboard_update') {
                         loadDashboardStats();
+                        if (data.tip === 'client_count' && typeof loadUpdateStatus === 'function') {
+                            loadUpdateStatus(false);
+                        }
                         if (document.getElementById('streamSection').style.display === 'block') {
                             loadStreamStatus();
                         }
@@ -11114,11 +11117,26 @@
             }
         }
 
+        function isRemoteSemverNewer(remoteVer, currentVer) {
+            if (!remoteVer || !currentVer) return false;
+            const parse = (v) => {
+                const parts = String(v).replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);
+                while (parts.length < 3) parts.push(0);
+                return parts.slice(0, 3);
+            };
+            const [rMaj, rMin, rPat] = parse(remoteVer);
+            const [cMaj, cMin, cPat] = parse(currentVer);
+            if (rMaj !== cMaj) return rMaj > cMaj;
+            if (rMin !== cMin) return rMin > cMin;
+            return rPat > cPat;
+        }
+
         function renderUpdateUI(data) {
             if (!data) return;
 
             // 1. Sunucu güncellemesi bilgileri
             const server = data.server || {};
+            const serverHasUpdate = Boolean(server.hasUpdate && isRemoteSemverNewer(server.latestVersion, server.currentVersion));
             const serverBadge = document.getElementById('serverVersionBadge');
             const serverDesc = document.getElementById('serverVersionDesc');
             const btnUpdateServer = document.getElementById('btnUpdateServer');
@@ -11126,25 +11144,25 @@
             const serverNotesBody = document.getElementById('serverReleaseNotes');
 
             if (serverBadge) {
-                if (server.hasUpdate) {
+                if (serverHasUpdate) {
                     serverBadge.className = 'version-badge version-badge-update';
                     serverBadge.innerText = 'v' + server.latestVersion + ' Mevcut';
                 } else {
                     serverBadge.className = 'version-badge version-badge-ok';
-                    serverBadge.innerText = 'v' + server.currentVersion + ' (Güncel)';
+                    serverBadge.innerText = 'v' + (server.currentVersion || '1.0.0') + ' (Güncel)';
                 }
             }
 
             if (serverDesc) {
-                serverDesc.innerText = 'Mevcut sürüm: v' + server.currentVersion + ' | Son yayınlanan: v' + server.latestVersion;
+                serverDesc.innerText = 'Mevcut sürüm: v' + (server.currentVersion || '1.0.0') + ' | Son yayınlanan: v' + (server.latestVersion || server.currentVersion || '1.0.0');
             }
 
             if (btnUpdateServer) {
-                btnUpdateServer.style.display = server.hasUpdate ? 'inline-flex' : 'none';
+                btnUpdateServer.style.display = serverHasUpdate ? 'inline-flex' : 'none';
             }
 
             if (serverNotesWrap && serverNotesBody) {
-                if (server.hasUpdate && server.releaseNotes) {
+                if (serverHasUpdate && server.releaseNotes) {
                     serverNotesBody.innerText = server.releaseNotes;
                     serverNotesWrap.style.display = 'block';
                 } else {
@@ -11154,6 +11172,13 @@
 
             // 2. Ekran İstemcisi güncellemesi bilgileri
             const client = data.client || {};
+            const connectedCount = client.connectedClientCount || 0;
+            const clientHasUpdate = Boolean(
+                client.hasUpdate &&
+                connectedCount > 0 &&
+                client.currentVersion &&
+                isRemoteSemverNewer(client.latestVersion, client.currentVersion)
+            );
             const clientBadge = document.getElementById('clientVersionBadge');
             const clientDesc = document.getElementById('clientVersionDesc');
             const btnUpdateClient = document.getElementById('btnUpdateClient');
@@ -11161,25 +11186,33 @@
             const clientNotesBody = document.getElementById('clientReleaseNotes');
 
             if (clientBadge) {
-                if (client.hasUpdate) {
+                if (clientHasUpdate) {
                     clientBadge.className = 'version-badge version-badge-update';
                     clientBadge.innerText = 'v' + client.latestVersion + ' Mevcut';
-                } else {
+                } else if (client.currentVersion) {
                     clientBadge.className = 'version-badge version-badge-ok';
                     clientBadge.innerText = 'v' + client.currentVersion + ' (Güncel)';
+                } else {
+                    clientBadge.className = 'version-badge version-badge-ok';
+                    clientBadge.innerText = 'Bağlı ekran yok';
                 }
             }
 
             if (clientDesc) {
-                clientDesc.innerText = 'Mevcut sürüm: v' + client.currentVersion + ' | Son yayınlanan: v' + client.latestVersion + ' (' + (client.connectedClientCount || 0) + ' bağlı ekran)';
+                const latestClientLabel = client.latestVersion ? ('v' + client.latestVersion) : '—';
+                if (client.currentVersion) {
+                    clientDesc.innerText = 'Mevcut sürüm: v' + client.currentVersion + ' | Son yayınlanan: ' + latestClientLabel + ' (' + connectedCount + ' bağlı ekran)';
+                } else {
+                    clientDesc.innerText = 'Bağlı ekran bulunmuyor | Son yayınlanan: ' + latestClientLabel;
+                }
             }
 
             if (btnUpdateClient) {
-                btnUpdateClient.style.display = client.hasUpdate ? 'inline-flex' : 'none';
+                btnUpdateClient.style.display = clientHasUpdate ? 'inline-flex' : 'none';
             }
 
             if (clientNotesWrap && clientNotesBody) {
-                if (client.hasUpdate && client.releaseNotes) {
+                if (clientHasUpdate && client.releaseNotes) {
                     clientNotesBody.innerText = client.releaseNotes;
                     clientNotesWrap.style.display = 'block';
                 } else {
@@ -11197,23 +11230,23 @@
             // 4. Global Banner Kontrolü
             const banner = document.getElementById('globalUpdateBanner');
             if (banner) {
-                if (!updateBannerDismissed && (server.hasUpdate || client.hasUpdate)) {
+                if (!updateBannerDismissed && (serverHasUpdate || clientHasUpdate)) {
                     banner.style.display = 'flex';
                     const titleEl = document.getElementById('updateBannerTitle');
                     const descEl = document.getElementById('updateBannerDesc');
                     const btnLabel = document.getElementById('btnBannerApplyLabel');
 
-                    if (server.hasUpdate && client.hasUpdate) {
+                    if (serverHasUpdate && clientHasUpdate) {
                         if (titleEl) titleEl.innerText = 'Sistem Güncellemeleri Mevcut';
                         if (descEl) descEl.innerText = 'Sunucu (v' + server.latestVersion + ') ve Ekran İstemcisi (v' + client.latestVersion + ') için yeni sürümler hazır.';
                         if (btnLabel) btnLabel.innerText = 'Tümünü Güncelle';
-                    } else if (server.hasUpdate) {
+                    } else if (serverHasUpdate) {
                         if (titleEl) titleEl.innerText = 'IdleBoard Sunucu Güncellemesi Mevcut';
                         if (descEl) descEl.innerText = 'Yeni sunucu sürümü v' + server.latestVersion + ' hazır. Otomatik yükleme için onay verin.';
                         if (btnLabel) btnLabel.innerText = 'Sunucuyu Güncelle';
-                    } else if (client.hasUpdate) {
+                    } else if (clientHasUpdate) {
                         if (titleEl) titleEl.innerText = 'IdleBoard Ekran İstemcisi Güncellemesi Mevcut';
-                        if (descEl) descEl.innerText = 'Yeni ekran istemcisi sürümü v' + client.latestVersion + ' hazır (' + (client.connectedClientCount || 0) + ' bağlı ekran).';
+                        if (descEl) descEl.innerText = 'Yeni ekran istemcisi sürümü v' + client.latestVersion + ' hazır (' + connectedCount + ' bağlı ekran).';
                         if (btnLabel) btnLabel.innerText = 'İstemcileri Güncelle';
                     }
                 } else {

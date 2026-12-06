@@ -7,7 +7,7 @@ const { spawn, spawnSync } = require('child_process');
 const SERVER_REPO = 'ercanpalta/IdleBoardServer';
 const CLIENT_REPO = 'ercanpalta/IdleBoardClient';
 
-let lastKnownClientVersion = '1.0.0';
+let lastKnownClientVersion = null;
 
 let updateCache = {
     server: null,
@@ -19,12 +19,26 @@ let serverUpdateInProgress = false;
 
 function setLastKnownClientVersion(version) {
     if (version && typeof version === 'string') {
-        lastKnownClientVersion = version.trim();
+        const cleaned = version.trim().replace(/^v/i, '');
+        if (cleaned) {
+            lastKnownClientVersion = cleaned;
+        }
     }
 }
 
 function getLastKnownClientVersion() {
     return lastKnownClientVersion;
+}
+
+function getLowestVersion(versions) {
+    let lowest = null;
+    for (const ver of versions) {
+        if (!ver) continue;
+        if (!lowest || isNewerVersion(lowest, ver)) {
+            lowest = ver;
+        }
+    }
+    return lowest;
 }
 
 function getServerVersion(rootDir) {
@@ -72,10 +86,10 @@ async function fetchLatestRelease(repo) {
     return await res.json();
 }
 
-async function checkAllUpdates(rootDir, getConnectedClientCount, force = false) {
+async function checkAllUpdates(rootDir, getConnectedClientCount, force = false, getClients = null) {
     const now = Date.now();
     if (!force && updateCache.lastChecked && (now - updateCache.lastChecked < UPDATE_CACHE_TTL_MS)) {
-        return buildUpdateStatusResponse(rootDir, getConnectedClientCount);
+        return buildUpdateStatusResponse(rootDir, getConnectedClientCount, getClients);
     }
 
     const results = await Promise.allSettled([
@@ -93,12 +107,20 @@ async function checkAllUpdates(rootDir, getConnectedClientCount, force = false) 
         ? now - Math.max(0, UPDATE_CACHE_TTL_MS - 60 * 1000)
         : now;
 
-    return buildUpdateStatusResponse(rootDir, getConnectedClientCount);
+    return buildUpdateStatusResponse(rootDir, getConnectedClientCount, getClients);
 }
 
-function buildUpdateStatusResponse(rootDir, getConnectedClientCount) {
+function buildUpdateStatusResponse(rootDir, getConnectedClientCount, getClients = null) {
     const curServerVer = getServerVersion(rootDir);
-    const curClientVer = lastKnownClientVersion || '1.0.0';
+    const connectedClientCount = typeof getConnectedClientCount === 'function' ? getConnectedClientCount() : 0;
+    const liveClientVersions = typeof getClients === 'function'
+        ? (getClients() || [])
+            .filter(c => c && !c.isAdmin && typeof c.clientVersion === 'string' && c.clientVersion.trim())
+            .map(c => c.clientVersion.trim().replace(/^v/i, ''))
+        : [];
+    const curClientVer = liveClientVersions.length > 0
+        ? getLowestVersion(liveClientVersions)
+        : (lastKnownClientVersion || null);
 
     let serverInfo = {
         currentVersion: curServerVer,
@@ -149,12 +171,13 @@ function buildUpdateStatusResponse(rootDir, getConnectedClientCount) {
         publishedAt: null,
         downloadUrl: null,
         htmlUrl: null,
-        connectedClientCount: typeof getConnectedClientCount === 'function' ? getConnectedClientCount() : 0
+        connectedClientCount
     };
 
     if (updateCache.client && updateCache.client.tag_name) {
         const remoteVer = updateCache.client.tag_name.replace(/^v/i, '');
-        const hasUpdate = isNewerVersion(remoteVer, curClientVer);
+        // Yalnızca bağlı ekran istemcisi varsa ve bildirilen sürüm gerçekten daha eskiyse güncelleme göster
+        const hasUpdate = Boolean(connectedClientCount > 0 && curClientVer && isNewerVersion(remoteVer, curClientVer));
         let dlUrl = null;
         if (Array.isArray(updateCache.client.assets) && updateCache.client.assets.length > 0) {
             const clientAsset = updateCache.client.assets.find(a => a.name.toLowerCase().includes('client') && a.name.endsWith('.zip'))
@@ -171,7 +194,7 @@ function buildUpdateStatusResponse(rootDir, getConnectedClientCount) {
             publishedAt: updateCache.client.published_at,
             downloadUrl: dlUrl,
             htmlUrl: updateCache.client.html_url,
-            connectedClientCount: typeof getConnectedClientCount === 'function' ? getConnectedClientCount() : 0
+            connectedClientCount
         };
     }
 
@@ -220,7 +243,7 @@ function registerUpdateRoutes(app, context) {
     // Durum Sorgulama
     app.get('/api/updates/status', requireAuth, async (req, res) => {
         try {
-            const status = await checkAllUpdates(rootDir, getConnectedClientCount, false);
+            const status = await checkAllUpdates(rootDir, getConnectedClientCount, false, getClients);
             res.json(status);
         } catch (err) {
             res.status(500).json({ success: false, error: err.message });
@@ -230,7 +253,7 @@ function registerUpdateRoutes(app, context) {
     // Anlık Zorunlu Denetim (Cache Atla)
     app.post('/api/updates/check', requireAuth, async (req, res) => {
         try {
-            const status = await checkAllUpdates(rootDir, getConnectedClientCount, true);
+            const status = await checkAllUpdates(rootDir, getConnectedClientCount, true, getClients);
             res.json(status);
         } catch (err) {
             res.status(500).json({ success: false, error: err.message });
@@ -240,7 +263,7 @@ function registerUpdateRoutes(app, context) {
     // İstemci Güncellemesini Başlatma (SSE İle İstemcilere Komut Gönderme)
     app.post('/api/updates/client/apply', requireAuth, async (req, res) => {
         try {
-            const status = await checkAllUpdates(rootDir, getConnectedClientCount, false);
+            const status = await checkAllUpdates(rootDir, getConnectedClientCount, false, getClients);
             if (!status.client || !status.client.hasUpdate || !status.client.downloadUrl) {
                 return res.status(400).json({
                     success: false,
@@ -297,7 +320,7 @@ function registerUpdateRoutes(app, context) {
         serverUpdateInProgress = true;
         let tempDir = null;
         try {
-            const status = await checkAllUpdates(rootDir, getConnectedClientCount, false);
+            const status = await checkAllUpdates(rootDir, getConnectedClientCount, false, getClients);
             if (!status.server || !status.server.hasUpdate || !status.server.downloadUrl) {
                 serverUpdateInProgress = false;
                 return res.status(400).json({
@@ -473,13 +496,30 @@ rm -rf "${tempDir}"
 
     // Sunucu açılışından 4 saniye sonra arka planda güncellemeleri kontrol et
     setTimeout(() => {
-        checkAllUpdates(rootDir, getConnectedClientCount, false).catch(() => {});
+        checkAllUpdates(rootDir, getConnectedClientCount, false, getClients).catch(() => {});
     }, 4000);
+}
+
+function _setUpdateCacheForTests(cache) {
+    updateCache = {
+        server: cache && cache.server !== undefined ? cache.server : null,
+        client: cache && cache.client !== undefined ? cache.client : null,
+        lastChecked: cache && cache.lastChecked !== undefined ? cache.lastChecked : Date.now()
+    };
+}
+
+function _resetClientVersionForTests() {
+    lastKnownClientVersion = null;
 }
 
 module.exports = {
     setLastKnownClientVersion,
     getLastKnownClientVersion,
+    isNewerVersion,
+    parseSemver,
+    buildUpdateStatusResponse,
     registerUpdateRoutes,
-    checkAllUpdates
+    checkAllUpdates,
+    _setUpdateCacheForTests,
+    _resetClientVersionForTests
 };
