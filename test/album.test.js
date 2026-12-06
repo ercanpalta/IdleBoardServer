@@ -265,6 +265,9 @@ test('Playlist Entegrasyonu: Günlük rotasyon aktifleştirildiğinde seçilen g
     const imgB = realImages[1];
 
     const backupSelection = new Set(state.selectedImageFiles);
+    const backupSelectedFileRaw = fs.existsSync(cfg.SELECTED_IMAGES_FILE)
+        ? fs.readFileSync(cfg.SELECTED_IMAGES_FILE, 'utf8')
+        : null;
     const backupLastBroadcast = { ...state.lastBroadcast };
     const backupAlbums = [...albumService.loadAlbums()];
 
@@ -287,6 +290,9 @@ test('Playlist Entegrasyonu: Günlük rotasyon aktifleştirildiğinde seçilen g
         try { albumService.deleteAlbum(created.id); } catch (e) {}
         albumService.saveAlbums(backupAlbums);
         state.selectedImageFiles = backupSelection;
+        if (backupSelectedFileRaw !== null) {
+            try { fs.writeFileSync(cfg.SELECTED_IMAGES_FILE, backupSelectedFileRaw); } catch (e) {}
+        }
         state.lastBroadcast = backupLastBroadcast;
         if (state.slideshowTimer) {
             clearTimeout(state.slideshowTimer);
@@ -320,6 +326,16 @@ test('Playlist Entegrasyonu: Günlük rotasyon aktifleştirildiğinde seçilen g
     const reopenedDaily = albumService.updateAlbum(created.id, { isActive: true });
     assert.deepStrictEqual(reopenedDaily.schedule.activeRotationFiles, beforeRename);
     assert.deepStrictEqual(playlist.getActiveSelectedImages(), beforeRename);
+
+    // clearAllManualSelections: true ile açıldığında tüm manuel galeri seçimleri sıfırlanır, yalnızca rotasyon görselleri yayında kalır
+    state.selectedImageFiles = new Set([imgA, imgB]);
+    const refreshedDaily = albumService.updateAlbum(created.id, {
+        isActive: true,
+        clearAllManualSelections: true,
+        schedule: { mode: 'daily_rotation', dailyCount: 1, rotationOrder: 'sequential' }
+    });
+    assert.strictEqual(state.selectedImageFiles.size, 0);
+    assert.deepStrictEqual(playlist.getActiveSelectedImages(), refreshedDaily.schedule.activeRotationFiles);
 });
 
 test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıldığında korunur ve açıldığında tekrar yayınlanır', async (t) => {
@@ -336,6 +352,9 @@ test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıld
     const imgB = realImages[1];
 
     const backupSelection = new Set(state.selectedImageFiles);
+    const backupSelectedFileRaw = fs.existsSync(cfg.SELECTED_IMAGES_FILE)
+        ? fs.readFileSync(cfg.SELECTED_IMAGES_FILE, 'utf8')
+        : null;
     const backupLastBroadcast = { ...state.lastBroadcast };
     const backupAlbums = [...albumService.loadAlbums()];
 
@@ -355,6 +374,9 @@ test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıld
         try { albumService.deleteAlbum(created.id); } catch (e) {}
         albumService.saveAlbums(backupAlbums);
         state.selectedImageFiles = backupSelection;
+        if (backupSelectedFileRaw !== null) {
+            try { fs.writeFileSync(cfg.SELECTED_IMAGES_FILE, backupSelectedFileRaw); } catch (e) {}
+        }
         state.lastBroadcast = backupLastBroadcast;
         if (state.slideshowTimer) {
             clearTimeout(state.slideshowTimer);

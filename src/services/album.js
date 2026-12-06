@@ -254,6 +254,28 @@ function getAlbum(id) {
     return enrichAlbumStats(album);
 }
 
+function clearAllManualSelections(targetDailyAlbumId = null) {
+    if (!cachedAlbums) loadAlbums();
+    for (const album of cachedAlbums) {
+        if (album.id === targetDailyAlbumId) {
+            album.selectedMediaFiles = [];
+            continue;
+        }
+        const isOtherDaily = Boolean(album.schedule && album.schedule.mode === 'daily_rotation');
+        if (!isOtherDaily) {
+            album.selectedMediaFiles = [];
+            album.isActive = false;
+            album.updatedAt = new Date().toISOString();
+        }
+    }
+    try {
+        const playlist = require('./playlist');
+        playlist.saveSelectedImages([]);
+    } catch (err) {
+        console.error('[!] Manuel galeri seçimleri sıfırlanamadı:', err.message);
+    }
+}
+
 function createAlbum(data) {
     if (!cachedAlbums) loadAlbums();
 
@@ -308,6 +330,9 @@ function createAlbum(data) {
     }
 
     cachedAlbums.push(newAlbum);
+    if (data.clearAllManualSelections === true) {
+        clearAllManualSelections(newAlbum.id);
+    }
     saveAlbums(cachedAlbums);
     activity.logActivity('album', 'Yeni albüm oluşturuldu', `"${name}" (${mediaFiles.length} medya)`);
     notifyPlaylistChanged();
@@ -375,6 +400,10 @@ function updateAlbum(id, data) {
     if (current.isActive && current.schedule.mode === 'daily_rotation') {
         const shouldForce = data.schedule !== undefined || data.mediaFiles !== undefined;
         computeDailyRotation(current, getTodayDateString(), shouldForce);
+    }
+
+    if (data.clearAllManualSelections === true) {
+        clearAllManualSelections(current.id);
     }
 
     saveAlbums(cachedAlbums);

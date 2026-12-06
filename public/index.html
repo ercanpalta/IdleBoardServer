@@ -6849,7 +6849,14 @@
             if (!toggle) return;
 
             if (toggle.checked) {
-                const hasSelections = currentAlbumWorkingSelection.size > 0 || currentAlbumSavedSelection.size > 0;
+                const currentId = document.getElementById('albumInlineId')?.value || '';
+                const hasOtherActiveManualAlbum = Array.isArray(allAlbums) && allAlbums.some(
+                    a => a.id !== currentId && a.isActive && (!a.schedule || a.schedule.mode !== 'daily_rotation')
+                );
+                const hasSelections = currentAlbumWorkingSelection.size > 0
+                    || currentAlbumSavedSelection.size > 0
+                    || (savedSelection && savedSelection.size > 0)
+                    || hasOtherActiveManualAlbum;
 
                 if (hasSelections) {
                     const proceed = await showAlbumConfirmModal({
@@ -6857,7 +6864,7 @@
                         icon: '#icon-alert-triangle',
                         iconColor: '#d97706',
                         iconBg: 'rgba(245, 158, 11, 0.12)',
-                        message: 'Günlük rotasyon modunu açtığınızda albümdeki mevcut yayın seçimleriniz sıfırlanacaktır ve içerikler her gün otomatik belirlenecektir. Devam etmek istiyor musunuz?',
+                        message: 'Günlük rotasyon modunu açtığınızda mevcut tüm yayın seçimleriniz sıfırlanacak ve yalnızca rotasyona dahil edilen görseller yayınlanacaktır. Devam etmek istiyor musunuz?',
                         confirmText: 'Rotasyonu Aç',
                         cancelText: 'Vazgeç'
                     });
@@ -6869,45 +6876,47 @@
 
                     currentAlbumWorkingSelection.clear();
                     currentAlbumSavedSelection.clear();
-                    if (savedSelection) {
-                        let galChanged = false;
-                        for (const fn of currentInlineAlbumMedia) {
-                            if (savedSelection.has(fn)) {
-                                savedSelection.delete(fn);
-                                galChanged = true;
-                            }
-                        }
-                        if (galChanged) {
-                            try {
-                                const galRes = await fetch('/api/gallery/selection', {
-                                    method: 'PUT',
-                                    headers: {
-                                        'Content-Type': 'application/json',
-                                        ...getAuthHeaders()
-                                    },
-                                    body: JSON.stringify({ selectedImages: Array.from(savedSelection) })
-                                });
-                                if (galRes.ok) {
-                                    const galData = await galRes.json();
-                                    if (galData && galData.success && Array.isArray(galData.selectedImages)) {
-                                        savedSelection = new Set(galData.selectedImages);
-                                    }
-                                }
-                            } catch (err) {
-                                console.error('Galeri seçimi sıfırlanamadı:', err);
-                            }
-                        }
-                    }
-                    const id = document.getElementById('albumInlineId')?.value || '';
-                    if (id) {
+
+                    if (savedSelection && savedSelection.size > 0) {
+                        savedSelection.clear();
                         try {
-                            const res = await fetch(`/api/albums/${encodeURIComponent(id)}`, {
+                            const galRes = await fetch('/api/gallery/selection', {
                                 method: 'PUT',
                                 headers: {
                                     'Content-Type': 'application/json',
                                     ...getAuthHeaders()
                                 },
-                                body: JSON.stringify({ selectedMediaFiles: [] })
+                                body: JSON.stringify({ selectedImages: [] })
+                            });
+                            if (galRes.ok) {
+                                const galData = await galRes.json();
+                                if (galData && galData.success && Array.isArray(galData.selectedImages)) {
+                                    savedSelection = new Set(galData.selectedImages);
+                                }
+                            }
+                        } catch (err) {
+                            console.error('Galeri seçimi sıfırlanamadı:', err);
+                        }
+                        document.querySelectorAll('#imageGrid .gallery-card').forEach(gc => {
+                            setGalleryImageVisibility(gc, false);
+                        });
+                        if (typeof updateGallerySelectionStatus === 'function') {
+                            updateGallerySelectionStatus();
+                        }
+                    }
+
+                    if (currentId) {
+                        try {
+                            const res = await fetch(`/api/albums/${encodeURIComponent(currentId)}`, {
+                                method: 'PUT',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    ...getAuthHeaders()
+                                },
+                                body: JSON.stringify({
+                                    selectedMediaFiles: [],
+                                    clearAllManualSelections: true
+                                })
                             });
                             if (res.ok) {
                                 const data = await res.json();
@@ -7844,6 +7853,7 @@
                 isActive,
                 mediaFiles: Array.from(currentInlineAlbumMedia),
                 selectedMediaFiles,
+                clearAllManualSelections: isDaily,
                 schedule: {
                     mode,
                     dailyCount,
@@ -7891,6 +7901,15 @@
                     const btnDel = document.getElementById('btnDeleteAlbumInline');
                     if (btnDel) btnDel.style.display = 'inline-flex';
                     syncAlbumInlinePublishToggle(savedAlbum);
+                    if (isDaily) {
+                        savedSelection.clear();
+                        allAlbums.forEach(a => {
+                            if (a.id !== savedAlbum.id && (!a.schedule || a.schedule.mode !== 'daily_rotation')) {
+                                a.selectedMediaFiles = [];
+                                a.isActive = false;
+                            }
+                        });
+                    }
                 }
 
                 setAlbumTitleEditMode(false);
