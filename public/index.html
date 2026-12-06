@@ -7051,6 +7051,9 @@
             cancelText = 'Vazgeç',
             hideCancel = false
         } = {}) {
+            if (typeof isStreamFullscreen === 'function' && isStreamFullscreen() && typeof exitStreamFullscreen === 'function') {
+                exitStreamFullscreen().catch(() => {});
+            }
             return new Promise((resolve) => {
                 albumConfirmResolver = resolve;
 
@@ -7098,15 +7101,18 @@
         function showAlbumNoticeModal({
             title = 'Günlük Rotasyon Modu',
             message = 'Albüm günlük rotasyon modunda. Manuel seçim yapmak için günlük rotasyonu kapatmalısınız.',
-            buttonText = 'Tamam'
+            buttonText = 'Tamam',
+            tone = 'warning'
         } = {}) {
+            const isDanger = tone === 'danger';
             return showAlbumConfirmModal({
                 title,
                 icon: '#icon-alert-triangle',
-                iconColor: '#d97706',
-                iconBg: 'rgba(245, 158, 11, 0.12)',
+                iconColor: isDanger ? '#dc2626' : '#d97706',
+                iconBg: isDanger ? 'rgba(239, 68, 68, 0.12)' : 'rgba(245, 158, 11, 0.12)',
                 message,
                 confirmText: buttonText,
+                confirmColor: isDanger ? '#dc2626' : 'var(--color-primary, #0891b2)',
                 hideCancel: true
             });
         }
@@ -8264,10 +8270,18 @@
                     closeAlbumInlineEditor();
                     loadDashboardStats();
                 } else {
-                    alert(data.error || 'Albüm silinemedi.');
+                    await showAlbumNoticeModal({
+                        title: 'Albüm Silinemedi',
+                        message: data.error || 'Albüm silinemedi.',
+                        tone: 'danger'
+                    });
                 }
             } catch (err) {
-                alert('Sunucuya bağlanılamadı.');
+                await showAlbumNoticeModal({
+                    title: 'Bağlantı Hatası',
+                    message: 'Sunucuya bağlanılamadı.',
+                    tone: 'danger'
+                });
             }
         }
 
@@ -8352,8 +8366,18 @@
 
         async function deleteAlbumPrompt(albumId) {
             const album = allAlbums.find(a => a.id === albumId);
-            const albumName = album ? album.name : 'Bu albümü';
-            if (!confirm(`"${albumName}" albümünü silmek istediğinize emin misiniz? (Medya dosyaları galeride korunur)`)) {
+            const albumName = album ? album.name : 'Bu albüm';
+            const proceed = await showAlbumConfirmModal({
+                title: 'Albümü Sil',
+                icon: '#icon-trash',
+                iconColor: '#dc2626',
+                iconBg: 'rgba(239, 68, 68, 0.12)',
+                message: `"${albumName}" albümünü silmek istediğinize emin misiniz? (Medya dosyaları galeride korunur.)`,
+                confirmText: 'Albümü Sil',
+                confirmColor: '#dc2626',
+                cancelText: 'Vazgeç'
+            });
+            if (!proceed) {
                 return;
             }
 
@@ -8368,10 +8392,18 @@
                     loadAlbumsList();
                     loadDashboardStats();
                 } else {
-                    alert(data.error || 'Albüm silinemedi.');
+                    await showAlbumNoticeModal({
+                        title: 'Albüm Silinemedi',
+                        message: data.error || 'Albüm silinemedi.',
+                        tone: 'danger'
+                    });
                 }
             } catch (err) {
-                alert('Sunucuya bağlanılamadı.');
+                await showAlbumNoticeModal({
+                    title: 'Bağlantı Hatası',
+                    message: 'Sunucuya bağlanılamadı.',
+                    tone: 'danger'
+                });
             }
         }
 
@@ -8633,8 +8665,29 @@
 
         // Resim Silme
         async function deleteImage(name) {
-            if (galleryDirty && !confirm('Kaydedilmemiş seçim değişiklikleri silinsin mi?')) return;
-            if (!confirm(`"${name}" görselini silmek istediğinize emin misiniz?`)) return;
+            if (galleryDirty) {
+                const discardChanges = await showAlbumConfirmModal({
+                    title: 'Kaydedilmemiş Değişiklikler',
+                    icon: '#icon-alert-triangle',
+                    iconColor: '#d97706',
+                    iconBg: 'rgba(245, 158, 11, 0.12)',
+                    message: 'Kaydedilmemiş seçim değişiklikleri var. Devam ederseniz bu değişiklikler silinecek, devam etmek istiyor musunuz?',
+                    confirmText: 'Devam Et',
+                    cancelText: 'Vazgeç'
+                });
+                if (!discardChanges) return;
+            }
+            const proceed = await showAlbumConfirmModal({
+                title: 'Görseli Sil',
+                icon: '#icon-trash',
+                iconColor: '#dc2626',
+                iconBg: 'rgba(239, 68, 68, 0.12)',
+                message: `"${name}" görselini silmek istediğinize emin misiniz?`,
+                confirmText: 'Görseli Sil',
+                confirmColor: '#dc2626',
+                cancelText: 'Vazgeç'
+            });
+            if (!proceed) return;
             
             const res = await fetch(`/api/images/${encodeURIComponent(name)}`, {
                 method: 'DELETE',
@@ -8646,7 +8699,11 @@
                 await loadGallery();
             } else {
                 const data = await res.json();
-                alert(data.error || 'Görsel silinemedi.');
+                await showAlbumNoticeModal({
+                    title: 'Görsel Silinemedi',
+                    message: data.error || 'Görsel silinemedi.',
+                    tone: 'danger'
+                });
             }
         }
 
@@ -8967,7 +9024,17 @@
         }
 
         async function deleteWatermarkLogo() {
-            if (!confirm('Marka logosunu kaldırmak istediğinize emin misiniz?')) return;
+            const proceed = await showAlbumConfirmModal({
+                title: 'Marka Logosunu Kaldır',
+                icon: '#icon-trash',
+                iconColor: '#dc2626',
+                iconBg: 'rgba(239, 68, 68, 0.12)',
+                message: 'Marka logosunu kaldırmak istediğinize emin misiniz?',
+                confirmText: 'Logoyu Kaldır',
+                confirmColor: '#dc2626',
+                cancelText: 'Vazgeç'
+            });
+            if (!proceed) return;
 
             const status = document.getElementById('watermarkUploadStatus');
             status.style.color = '#0891b2';
@@ -10072,7 +10139,11 @@
                 if (result.success) {
                     await loadStreamStatus();
                 } else {
-                    alert(result.error || 'İşlem gerçekleştirilemedi.');
+                    await showAlbumNoticeModal({
+                        title: 'İşlem Başarısız',
+                        message: result.error || 'İşlem gerçekleştirilemedi.',
+                        tone: 'danger'
+                    });
                 }
             } catch (err) {
                 console.error('Yayın durdurma/başlatma hatası:', err);
@@ -10122,7 +10193,11 @@
                             if (result.success) {
                                 await loadStreamStatus();
                             } else {
-                                alert(result.error || 'Sabitleme işlemi gerçekleştirilemedi.');
+                                await showAlbumNoticeModal({
+                                    title: 'Sabitleme Başarısız',
+                                    message: result.error || 'Sabitleme işlemi gerçekleştirilemedi.',
+                                    tone: 'danger'
+                                });
                             }
                         } catch (err) {
                             console.error('Sabitleme hatası:', err);
@@ -10142,7 +10217,11 @@
                 if (result.success) {
                     await loadStreamStatus();
                 } else {
-                    alert(result.error || 'Sabitleme işlemi gerçekleştirilemedi.');
+                    await showAlbumNoticeModal({
+                        title: 'Sabitleme Başarısız',
+                        message: result.error || 'Sabitleme işlemi gerçekleştirilemedi.',
+                        tone: 'danger'
+                    });
                 }
             } catch (err) {
                 console.error('Sabitleme hatası:', err);
@@ -10274,7 +10353,11 @@
                 if (result.success) {
                     await loadStreamStatus();
                 } else {
-                    alert(result.error || (direction > 0 ? 'Sonraki görsele geçilemedi.' : 'Önceki görsele geçilemedi.'));
+                    await showAlbumNoticeModal({
+                        title: 'Geçiş Başarısız',
+                        message: result.error || (direction > 0 ? 'Sonraki görsele geçilemedi.' : 'Önceki görsele geçilemedi.'),
+                        tone: 'danger'
+                    });
                 }
             } catch (err) {
                 console.error(direction > 0 ? 'Sonraki resme geçiş hatası:' : 'Önceki resme geçiş hatası:', err);
@@ -10292,7 +10375,11 @@
                 if (result.success) {
                     await loadStreamStatus();
                 } else {
-                    alert(result.error || 'Görsel yayına gönderilemedi.');
+                    await showAlbumNoticeModal({
+                        title: 'Yayın Hatası',
+                        message: result.error || 'Görsel yayına gönderilemedi.',
+                        tone: 'danger'
+                    });
                 }
             } catch (err) {
                 console.error('Görsel yayına gönderme hatası:', err);
@@ -10300,7 +10387,17 @@
         }
 
         async function removeFromStream(fileName) {
-            if (!confirm(`"${fileName}" görselini yayın akışından kaldırmak istediğinize emin misiniz?`)) return;
+            const proceed = await showAlbumConfirmModal({
+                title: 'Yayından Kaldır',
+                icon: '#icon-trash',
+                iconColor: '#dc2626',
+                iconBg: 'rgba(239, 68, 68, 0.12)',
+                message: `"${fileName}" görselini yayın akışından kaldırmak istediğinize emin misiniz?`,
+                confirmText: 'Yayından Kaldır',
+                confirmColor: '#dc2626',
+                cancelText: 'Vazgeç'
+            });
+            if (!proceed) return;
             try {
                 const res = await fetch(`/api/stream/remove/${encodeURIComponent(fileName)}`, {
                     method: 'POST',
@@ -10311,7 +10408,11 @@
                 if (result.success) {
                     await loadStreamStatus();
                 } else {
-                    alert(result.error || 'Görsel yayından kaldırılamadı.');
+                    await showAlbumNoticeModal({
+                        title: 'İşlem Başarısız',
+                        message: result.error || 'Görsel yayından kaldırılamadı.',
+                        tone: 'danger'
+                    });
                 }
             } catch (err) {
                 console.error('Yayından kaldırma hatası:', err);
@@ -10469,6 +10570,15 @@
                 if (e.key === 'Escape') {
                     e.preventDefault();
                     closeAlbumSettingsPopover();
+                }
+                return;
+            }
+
+            const albumConfirmModalEl = document.getElementById('albumConfirmModal');
+            if (albumConfirmModalEl && albumConfirmModalEl.style.display === 'flex') {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeAlbumConfirmModal(false);
                 }
                 return;
             }
@@ -10818,7 +10928,11 @@
             const newPort = parseInt(hidden ? hidden.value : currentServerPort, 10);
 
             if (isNaN(newPort) || newPort < 1024 || newPort > 65535) {
-                alert('Lütfen 1024 ile 65535 arasında geçerli bir port numarası girin.');
+                showAlbumNoticeModal({
+                    title: 'Geçersiz Port Numarası',
+                    message: 'Lütfen 1024 ile 65535 arasında geçerli bir port numarası girin.',
+                    tone: 'warning'
+                });
                 return;
             }
 
