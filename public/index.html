@@ -2772,6 +2772,34 @@
             flex-direction: column;
             gap: 8px;
         }
+        .album-daily-rotation-notice {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            color: #92400e;
+            font-size: 13px;
+            line-height: 1.45;
+            font-weight: 500;
+        }
+        .album-daily-rotation-notice .icon {
+            width: 17px;
+            height: 17px;
+            flex-shrink: 0;
+            color: #d97706;
+        }
+        html[data-theme="dark"] .album-daily-rotation-notice {
+            background: rgba(245, 158, 11, 0.14);
+            border-color: rgba(251, 191, 36, 0.35);
+            color: #fde68a;
+        }
+        html[data-theme="dark"] .album-daily-rotation-notice .icon {
+            color: #fbbf24;
+        }
         .album-inline-gallery-heading {
             display: flex;
             align-items: center;
@@ -3693,6 +3721,11 @@
                                 <span id="albumMediaSelectionStatus" class="gallery-status" role="status" aria-live="polite">0 / 0 görsel seçili</span>
                             </div>
 
+                            <div id="albumDailyRotationNotice" class="album-daily-rotation-notice" role="status" aria-live="polite" style="display: none;">
+                                <svg class="icon" aria-hidden="true"><use href="#icon-alert-triangle"></use></svg>
+                                <span>Albüm günlük rotasyon modunda. Yalnızca rotasyona dahil edilen görseller seçili görünür; manuel seçim yapmak için Albüm Ayarları'ndan günlük rotasyonu kapatmalısınız.</span>
+                            </div>
+
                             <!-- Sadece bu albümdeki medyaların listelendiği ızgara -->
                             <div id="albumCurrentMediaGrid" class="grid album-inline-grid"></div>
                         </div>
@@ -4333,9 +4366,45 @@
         let galleryImages = [];
         let savedSelection = new Set();
         let activeAlbumImages = new Set();
+        let dailyRotationLockedFiles = {};
 
         function getEffectiveGallerySelection() {
             return new Set([...savedSelection, ...activeAlbumImages]);
+        }
+
+        function syncDailyRotationLockedMapFromAlbums() {
+            if (!Array.isArray(allAlbums)) return;
+            const nextMap = {};
+            for (const album of allAlbums) {
+                if (album && album.schedule && album.schedule.mode === 'daily_rotation') {
+                    const files = Array.isArray(album.mediaFiles) ? album.mediaFiles : [];
+                    for (const fn of files) {
+                        if (typeof fn === 'string' && !nextMap[fn]) {
+                            nextMap[fn] = { albumId: album.id, albumName: album.name || 'Albüm' };
+                        }
+                    }
+                }
+            }
+            dailyRotationLockedFiles = nextMap;
+        }
+
+        function getDailyRotationLockForFile(fileName) {
+            if (!fileName) return null;
+            if (Array.isArray(allAlbums) && allAlbums.length > 0) {
+                for (const album of allAlbums) {
+                    if (
+                        album &&
+                        album.schedule &&
+                        album.schedule.mode === 'daily_rotation' &&
+                        Array.isArray(album.mediaFiles) &&
+                        album.mediaFiles.includes(fileName)
+                    ) {
+                        return { albumId: album.id, albumName: album.name || 'Albüm' };
+                    }
+                }
+                return null;
+            }
+            return (dailyRotationLockedFiles && dailyRotationLockedFiles[fileName]) || null;
         }
         let galleryDirty = false;
         let dashboardRefreshTimer = null;
@@ -5796,11 +5865,27 @@
                 galleryImages = data.images;
                 savedSelection = new Set(data.selectedImages || []);
                 activeAlbumImages = new Set(Array.isArray(data.albumActiveImages) ? data.albumActiveImages : []);
+                dailyRotationLockedFiles = (data.dailyRotationLockedFiles && typeof data.dailyRotationLockedFiles === 'object')
+                    ? data.dailyRotationLockedFiles
+                    : {};
                 window.galleryMetadata = data.metadata || {};
                 const effectiveSelection = getEffectiveGallerySelection();
-                const currentSelection = previousSelection
-                    ? new Set([...previousSelection].filter(fileName => galleryImages.includes(fileName)))
-                    : effectiveSelection;
+                let currentSelection;
+                if (previousSelection) {
+                    currentSelection = new Set([...previousSelection].filter(fileName => galleryImages.includes(fileName)));
+                    // Günlük rotasyon modundaki albüm medyaları daima sunucudaki güncel rotasyon durumunu yansıtır
+                    for (const fn of galleryImages) {
+                        if (getDailyRotationLockForFile(fn)) {
+                            if (effectiveSelection.has(fn)) {
+                                currentSelection.add(fn);
+                            } else {
+                                currentSelection.delete(fn);
+                            }
+                        }
+                    }
+                } else {
+                    currentSelection = effectiveSelection;
+                }
                 galleryDirty = Boolean(previousSelection);
                 renderGallery(currentSelection);
                 updateGallerySelectionStatus();
@@ -5899,6 +5984,14 @@
                 visibilityButton.className = 'btn-small btn-toggle-visibility';
                 visibilityButton.type = 'button';
                 visibilityButton.addEventListener('click', () => {
+                    const lockInfo = getDailyRotationLockForFile(fileName);
+                    if (lockInfo) {
+                        showAlbumNoticeModal({
+                            title: 'Günlük Rotasyon Modu',
+                            message: `"${lockInfo.albumName}" albümü günlük rotasyon modunda. Bu görselde seçim yapmak için önce albümün günlük rotasyonunu kapatmalısınız.`
+                        });
+                        return;
+                    }
                     setGalleryImageVisibility(card, !card.classList.contains('is-selected'));
                     updateGallerySelectionStatus();
                 });
@@ -5919,15 +6012,24 @@
             const button = card.querySelector('.btn-toggle-visibility');
             if (!fileName || !button) return;
 
+            const isInMainGallery = Boolean(card.closest('#imageGrid'));
+            const lockInfo = isInMainGallery ? getDailyRotationLockForFile(fileName) : null;
+
             card.classList.toggle('is-selected', isVisible);
             button.classList.toggle('is-visible', isVisible);
             button.setAttribute('aria-pressed', String(isVisible));
-            button.title = isVisible
-                ? `Ekranda gösteriliyor: ${fileName}`
-                : `Ekranda gizli: ${fileName}`;
-            button.setAttribute('aria-label', isVisible
-                ? `Görsel ekranda gösteriliyor: ${fileName}. Gizlemek için tıklayın`
-                : `Görsel ekranda gizli: ${fileName}. Göstermek için tıklayın`);
+            if (lockInfo) {
+                const lockTitle = `"${lockInfo.albumName}" albümü günlük rotasyon modunda. Seçim yapmak için günlük rotasyonu kapatmalısınız.`;
+                button.title = lockTitle;
+                button.setAttribute('aria-label', lockTitle);
+            } else {
+                button.title = isVisible
+                    ? `Ekranda gösteriliyor: ${fileName}`
+                    : `Ekranda gizli: ${fileName}`;
+                button.setAttribute('aria-label', isVisible
+                    ? `Görsel ekranda gösteriliyor: ${fileName}. Gizlemek için tıklayın`
+                    : `Görsel ekranda gizli: ${fileName}. Göstermek için tıklayın`);
+            }
             button.innerHTML = `<svg class="icon"><use href="#${isVisible ? 'icon-eye' : 'icon-eye-off'}"></use></svg>`;
         }
 
@@ -5956,18 +6058,32 @@
         }
 
         function setAllGalleryImages(checked) {
+            const lockedAlbumNames = new Set();
             document.querySelectorAll('#imageGrid .gallery-card').forEach(card => {
+                const fn = card.dataset.filename;
+                const lockInfo = getDailyRotationLockForFile(fn);
+                if (lockInfo) {
+                    lockedAlbumNames.add(lockInfo.albumName);
+                    return;
+                }
                 setGalleryImageVisibility(card, checked);
             });
             updateGallerySelectionStatus();
+            if (lockedAlbumNames.size > 0) {
+                const namesList = [...lockedAlbumNames].map(name => `"${name}"`).join(', ');
+                showAlbumNoticeModal({
+                    title: 'Günlük Rotasyon Modu',
+                    message: `${namesList} albümü günlük rotasyon modunda olduğu için bu albüme bağlı görseller değiştirilmedi. Seçim yapmak için ilgili albümün günlük rotasyonunu kapatmalısınız.`
+                });
+            }
         }
 
         async function saveGallerySelection() {
             const status = document.getElementById('galleryStatus');
             const selectedImages = getSelectedGalleryImages();
             const selectedSet = new Set(selectedImages);
-            const standaloneSelection = selectedImages.filter(fn => !activeAlbumImages.has(fn) || savedSelection.has(fn));
-            const removedAlbumImages = [...activeAlbumImages].filter(fn => !selectedSet.has(fn));
+            const standaloneSelection = selectedImages.filter(fn => !getDailyRotationLockForFile(fn) && (!activeAlbumImages.has(fn) || savedSelection.has(fn)));
+            const removedAlbumImages = [...activeAlbumImages].filter(fn => !getDailyRotationLockForFile(fn) && !selectedSet.has(fn));
             status.innerText = 'Seçim kaydediliyor...';
 
             try {
@@ -5992,6 +6108,9 @@
 
                 savedSelection = new Set(data.selectedImages || []);
                 activeAlbumImages = new Set(Array.isArray(data.albumActiveImages) ? data.albumActiveImages : []);
+                if (data.dailyRotationLockedFiles && typeof data.dailyRotationLockedFiles === 'object') {
+                    dailyRotationLockedFiles = data.dailyRotationLockedFiles;
+                }
                 const effective = getEffectiveGallerySelection();
                 galleryDirty = false;
                 renderGallery(effective);
@@ -6101,11 +6220,15 @@
                         if (galData && Array.isArray(galData.albumActiveImages)) {
                             activeAlbumImages = new Set(galData.albumActiveImages);
                         }
+                        if (galData && galData.dailyRotationLockedFiles && typeof galData.dailyRotationLockedFiles === 'object') {
+                            dailyRotationLockedFiles = galData.dailyRotationLockedFiles;
+                        }
                     } catch (e) {}
                 }
                 const data = await albRes.json();
                 if (data && data.success && Array.isArray(data.albums)) {
                     allAlbums = data.albums;
+                    syncDailyRotationLockedMapFromAlbums();
                     const badge = document.getElementById('tabBadgeAlbums');
                     if (badge) badge.innerText = allAlbums.length;
                     renderAlbumsGrid();
@@ -6428,6 +6551,7 @@
 
                 const created = data.album;
                 allAlbums.push(created);
+                syncDailyRotationLockedMapFromAlbums();
                 currentEditingAlbumId = created.id;
                 document.getElementById('albumInlineId').value = created.id;
                 inputEl.value = created.name;
@@ -6439,6 +6563,9 @@
                 albumInitialSnapshot = takeAlbumSnapshot();
                 setAlbumSaveButtonsVisibility(false);
                 setAlbumTitleEditMode(false);
+                if (typeof loadGallery === 'function') {
+                    loadGallery(false).catch(console.error);
+                }
                 loadDashboardStats();
             } catch (err) {
                 if (errorEl) {
@@ -6501,7 +6628,11 @@
                 if (res.ok && data && data.success && data.album) {
                     const idx = allAlbums.findIndex(a => a.id === data.album.id);
                     if (idx !== -1) allAlbums[idx] = data.album;
+                    syncDailyRotationLockedMapFromAlbums();
                     renderAlbumCurrentMediaGrid();
+                    if (data.album.schedule && data.album.schedule.mode === 'daily_rotation' && typeof loadGallery === 'function') {
+                        loadGallery(false).catch(console.error);
+                    }
                     loadDashboardStats();
                     if (typeof loadStreamStatus === 'function') {
                         loadStreamStatus();
@@ -6549,10 +6680,12 @@
             if (btnDel) btnDel.style.display = isEdit ? 'inline-flex' : 'none';
 
             currentInlineAlbumMedia = new Set(isEdit && album && Array.isArray(album.mediaFiles) ? album.mediaFiles : []);
-            const albumSavedList = (isEdit && album && Array.isArray(album.selectedMediaFiles))
+            const albumSavedList = (!isDaily && isEdit && album && Array.isArray(album.selectedMediaFiles))
                 ? album.selectedMediaFiles.filter(fn => currentInlineAlbumMedia.has(fn))
                 : [];
-            const gallerySelectedInAlbum = [...currentInlineAlbumMedia].filter(fn => savedSelection && savedSelection.has(fn));
+            const gallerySelectedInAlbum = isDaily
+                ? []
+                : [...currentInlineAlbumMedia].filter(fn => savedSelection && savedSelection.has(fn));
             const mergedAlbumSelected = [...new Set([...albumSavedList, ...gallerySelectedInAlbum])];
             currentAlbumSavedSelection = new Set(mergedAlbumSelected);
             currentAlbumWorkingSelection = new Set(mergedAlbumSelected);
@@ -6783,7 +6916,8 @@
             message = '',
             confirmText = 'Rotasyonu Aç',
             confirmColor = 'var(--color-primary, #0891b2)',
-            cancelText = 'Vazgeç'
+            cancelText = 'Vazgeç',
+            hideCancel = false
         } = {}) {
             return new Promise((resolve) => {
                 albumConfirmResolver = resolve;
@@ -6806,7 +6940,10 @@
                 }
 
                 if (confirmTextEl) confirmTextEl.innerText = confirmText;
-                if (cancelBtn) cancelBtn.innerText = cancelText;
+                if (cancelBtn) {
+                    cancelBtn.innerText = cancelText;
+                    cancelBtn.style.display = hideCancel ? 'none' : '';
+                }
 
                 if (confirmBtn) {
                     confirmBtn.style.background = confirmColor;
@@ -6823,6 +6960,22 @@
                 }
 
                 modal.style.display = 'flex';
+            });
+        }
+
+        function showAlbumNoticeModal({
+            title = 'Günlük Rotasyon Modu',
+            message = 'Albüm günlük rotasyon modunda. Manuel seçim yapmak için günlük rotasyonu kapatmalısınız.',
+            buttonText = 'Tamam'
+        } = {}) {
+            return showAlbumConfirmModal({
+                title,
+                icon: '#icon-alert-triangle',
+                iconColor: '#d97706',
+                iconBg: 'rgba(245, 158, 11, 0.12)',
+                message,
+                confirmText: buttonText,
+                hideCancel: true
             });
         }
 
@@ -6849,14 +7002,8 @@
             if (!toggle) return;
 
             if (toggle.checked) {
-                const currentId = document.getElementById('albumInlineId')?.value || '';
-                const hasOtherActiveManualAlbum = Array.isArray(allAlbums) && allAlbums.some(
-                    a => a.id !== currentId && a.isActive && (!a.schedule || a.schedule.mode !== 'daily_rotation')
-                );
-                const hasSelections = currentAlbumWorkingSelection.size > 0
-                    || currentAlbumSavedSelection.size > 0
-                    || (savedSelection && savedSelection.size > 0)
-                    || hasOtherActiveManualAlbum;
+                const hasGallerySelections = [...currentInlineAlbumMedia].some(fn => savedSelection && savedSelection.has(fn));
+                const hasSelections = currentAlbumWorkingSelection.size > 0 || currentAlbumSavedSelection.size > 0 || hasGallerySelections;
 
                 if (hasSelections) {
                     const proceed = await showAlbumConfirmModal({
@@ -6864,7 +7011,7 @@
                         icon: '#icon-alert-triangle',
                         iconColor: '#d97706',
                         iconBg: 'rgba(245, 158, 11, 0.12)',
-                        message: 'Günlük rotasyon modunu açtığınızda mevcut tüm yayın seçimleriniz sıfırlanacak ve yalnızca rotasyona dahil edilen görseller yayınlanacaktır. Devam etmek istiyor musunuz?',
+                        message: 'Günlük rotasyon modunu açtığınızda albümdeki mevcut tüm seçimler sıfırlanacak ve yalnızca günlük rotasyona dahil edilen görseller görünecektir. Devam etmek istiyor musunuz?',
                         confirmText: 'Rotasyonu Aç',
                         cancelText: 'Vazgeç'
                     });
@@ -6873,12 +7020,19 @@
                         toggle.checked = false;
                         return;
                     }
+                }
 
-                    currentAlbumWorkingSelection.clear();
-                    currentAlbumSavedSelection.clear();
-
-                    if (savedSelection && savedSelection.size > 0) {
-                        savedSelection.clear();
+                currentAlbumWorkingSelection.clear();
+                currentAlbumSavedSelection.clear();
+                if (savedSelection) {
+                    let galChanged = false;
+                    for (const fn of currentInlineAlbumMedia) {
+                        if (savedSelection.has(fn)) {
+                            savedSelection.delete(fn);
+                            galChanged = true;
+                        }
+                    }
+                    if (galChanged) {
                         try {
                             const galRes = await fetch('/api/gallery/selection', {
                                 method: 'PUT',
@@ -6886,7 +7040,7 @@
                                     'Content-Type': 'application/json',
                                     ...getAuthHeaders()
                                 },
-                                body: JSON.stringify({ selectedImages: [] })
+                                body: JSON.stringify({ selectedImages: Array.from(savedSelection) })
                             });
                             if (galRes.ok) {
                                 const galData = await galRes.json();
@@ -6897,37 +7051,28 @@
                         } catch (err) {
                             console.error('Galeri seçimi sıfırlanamadı:', err);
                         }
-                        document.querySelectorAll('#imageGrid .gallery-card').forEach(gc => {
-                            setGalleryImageVisibility(gc, false);
-                        });
-                        if (typeof updateGallerySelectionStatus === 'function') {
-                            updateGallerySelectionStatus();
-                        }
                     }
-
-                    if (currentId) {
-                        try {
-                            const res = await fetch(`/api/albums/${encodeURIComponent(currentId)}`, {
-                                method: 'PUT',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    ...getAuthHeaders()
-                                },
-                                body: JSON.stringify({
-                                    selectedMediaFiles: [],
-                                    clearAllManualSelections: true
-                                })
-                            });
-                            if (res.ok) {
-                                const data = await res.json();
-                                if (data && data.success && data.album) {
-                                    const idx = allAlbums.findIndex(a => a.id === data.album.id);
-                                    if (idx !== -1) allAlbums[idx] = data.album;
-                                }
+                }
+                const id = document.getElementById('albumInlineId')?.value || '';
+                if (id && hasSelections) {
+                    try {
+                        const res = await fetch(`/api/albums/${encodeURIComponent(id)}`, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                ...getAuthHeaders()
+                            },
+                            body: JSON.stringify({ selectedMediaFiles: [] })
+                        });
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (data && data.success && data.album) {
+                                const idx = allAlbums.findIndex(a => a.id === data.album.id);
+                                if (idx !== -1) allAlbums[idx] = data.album;
                             }
-                        } catch (err) {
-                            console.error('Albüm seçimi sıfırlama kaydedilemedi:', err);
                         }
+                    } catch (err) {
+                        console.error('Albüm seçimi sıfırlama kaydedilemedi:', err);
                     }
                 }
             } else {
@@ -7316,38 +7461,40 @@
 
             const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
             if (isDaily) {
-                const proceed = await showAlbumConfirmModal({
-                    title: 'Günlük Rotasyon Açık',
-                    icon: '#icon-alert-triangle',
-                    iconColor: '#d97706',
-                    iconBg: 'rgba(245, 158, 11, 0.12)',
-                    message: 'Günlük rotasyon modu açıkken toplu seçim yapamazsınız. Seçim yapmak için günlük rotasyonu kapatmak istiyor musunuz?',
-                    confirmText: 'Rotasyonu Kapat',
-                    cancelText: 'Vazgeç'
+                await showAlbumNoticeModal({
+                    title: 'Günlük Rotasyon Modu',
+                    message: 'Albüm günlük rotasyon modunda. Manuel seçim yapmak için Albüm Ayarları\'ndan günlük rotasyonu kapatmalısınız.'
                 });
-                if (!proceed) return;
-
-                const rotToggle = document.getElementById('albumInlineDailyRotationToggle');
-                if (rotToggle) rotToggle.checked = false;
-                toggleAlbumInlineRotationSwitch();
-                checkAlbumDirtyState();
-
-                currentAlbumWorkingSelection.clear();
-                renderAlbumCurrentMediaGrid();
                 return;
             }
 
-            if (selectAll) {
-                currentInlineAlbumMedia.forEach(fn => currentAlbumWorkingSelection.add(fn));
-            } else {
-                currentInlineAlbumMedia.forEach(fn => currentAlbumWorkingSelection.delete(fn));
-            }
+            const lockedAlbumNames = new Set();
+            currentInlineAlbumMedia.forEach(fn => {
+                const lockInfo = getDailyRotationLockForFile(fn);
+                if (lockInfo && lockInfo.albumId !== currentEditingAlbumId) {
+                    lockedAlbumNames.add(lockInfo.albumName);
+                    return;
+                }
+                if (selectAll) {
+                    currentAlbumWorkingSelection.add(fn);
+                } else {
+                    currentAlbumWorkingSelection.delete(fn);
+                }
+            });
 
             document.querySelectorAll('#albumCurrentMediaGrid .gallery-card').forEach(c => {
                 const fn = c.dataset.filename;
                 if (fn) setGalleryImageVisibility(c, currentAlbumWorkingSelection.has(fn));
             });
             updateAlbumMediaSelectionStatus();
+
+            if (lockedAlbumNames.size > 0) {
+                const namesList = [...lockedAlbumNames].map(name => `"${name}"`).join(', ');
+                await showAlbumNoticeModal({
+                    title: 'Günlük Rotasyon Modu',
+                    message: `${namesList} albümü günlük rotasyon modunda olduğu için bu albüme bağlı görseller değiştirilmedi. Seçim yapmak için ilgili albümün günlük rotasyonunu kapatmalısınız.`
+                });
+            }
         }
 
         function renderAlbumCurrentMediaGrid() {
@@ -7358,6 +7505,13 @@
             updateAlbumDeleteSelectionUI();
 
             grid.innerHTML = '';
+
+            const dailyActiveSet = getActiveDailyRotationFiles();
+            const isDaily = dailyActiveSet !== null;
+            const dailyNoticeEl = document.getElementById('albumDailyRotationNotice');
+            if (dailyNoticeEl) {
+                dailyNoticeEl.style.display = isDaily ? 'flex' : 'none';
+            }
 
             if (currentInlineAlbumMedia.size === 0) {
                 grid.innerHTML = `
@@ -7375,9 +7529,6 @@
                 `;
                 return;
             }
-
-            const dailyActiveSet = getActiveDailyRotationFiles();
-            const isDaily = dailyActiveSet !== null;
 
             const fragment = document.createDocumentFragment();
             currentInlineAlbumMedia.forEach(fileName => {
@@ -7483,24 +7634,19 @@
         async function toggleMediaStreamFromAlbum(fileName, card) {
             const isDaily = Boolean(document.getElementById('albumInlineDailyRotationToggle')?.checked);
             if (isDaily) {
-                const proceed = await showAlbumConfirmModal({
-                    title: 'Günlük Rotasyon Açık',
-                    icon: '#icon-alert-triangle',
-                    iconColor: '#d97706',
-                    iconBg: 'rgba(245, 158, 11, 0.12)',
-                    message: 'Günlük rotasyon modu açıkken tekil seçim yapamazsınız. Seçim yapmak için günlük rotasyonu kapatmak istiyor musunuz?',
-                    confirmText: 'Rotasyonu Kapat',
-                    cancelText: 'Vazgeç'
+                await showAlbumNoticeModal({
+                    title: 'Günlük Rotasyon Modu',
+                    message: 'Albüm günlük rotasyon modunda. Manuel seçim yapmak için Albüm Ayarları\'ndan günlük rotasyonu kapatmalısınız.'
                 });
-                if (!proceed) return;
+                return;
+            }
 
-                const rotToggle = document.getElementById('albumInlineDailyRotationToggle');
-                if (rotToggle) rotToggle.checked = false;
-                toggleAlbumInlineRotationSwitch();
-                checkAlbumDirtyState();
-
-                currentAlbumWorkingSelection.clear();
-                renderAlbumCurrentMediaGrid();
+            const otherLock = getDailyRotationLockForFile(fileName);
+            if (otherLock && otherLock.albumId !== currentEditingAlbumId) {
+                await showAlbumNoticeModal({
+                    title: 'Günlük Rotasyon Modu',
+                    message: `Bu görsel günlük rotasyon modundaki "${otherLock.albumName}" albümüne bağlı. Seçim yapmak için önce ilgili albümün günlük rotasyonunu kapatmalısınız.`
+                });
                 return;
             }
 
@@ -7853,7 +7999,6 @@
                 isActive,
                 mediaFiles: Array.from(currentInlineAlbumMedia),
                 selectedMediaFiles,
-                clearAllManualSelections: isDaily,
                 schedule: {
                     mode,
                     dailyCount,
@@ -7893,23 +8038,15 @@
                     document.getElementById('albumInlineId').value = savedAlbum.id;
                     document.getElementById('albumInlineName').value = savedAlbum.name || name;
                     document.getElementById('albumInlineTitle').innerText = savedAlbum.name || name;
-                    const persistedSelected = Array.isArray(savedAlbum.selectedMediaFiles)
+                    const persistedSelected = (!isDaily && Array.isArray(savedAlbum.selectedMediaFiles))
                         ? savedAlbum.selectedMediaFiles.filter(fn => currentInlineAlbumMedia.has(fn))
                         : [];
                     currentAlbumSavedSelection = new Set(persistedSelected);
                     currentAlbumWorkingSelection = new Set(persistedSelected);
+                    syncDailyRotationLockedMapFromAlbums();
                     const btnDel = document.getElementById('btnDeleteAlbumInline');
                     if (btnDel) btnDel.style.display = 'inline-flex';
                     syncAlbumInlinePublishToggle(savedAlbum);
-                    if (isDaily) {
-                        savedSelection.clear();
-                        allAlbums.forEach(a => {
-                            if (a.id !== savedAlbum.id && (!a.schedule || a.schedule.mode !== 'daily_rotation')) {
-                                a.selectedMediaFiles = [];
-                                a.isActive = false;
-                            }
-                        });
-                    }
                 }
 
                 setAlbumTitleEditMode(false);
@@ -7917,6 +8054,9 @@
                 albumInitialSnapshot = takeAlbumSnapshot();
                 setAlbumSaveButtonsVisibility(false);
                 showAlbumSaveFeedback('Değişiklikler kaydedildi');
+                if (typeof loadGallery === 'function') {
+                    loadGallery(false).catch(console.error);
+                }
                 loadDashboardStats();
                 if (typeof loadStreamStatus === 'function') {
                     loadStreamStatus();

@@ -50,6 +50,48 @@ function saveAlbums(albums) {
     fs.renameSync(tempFile, cfg.ALBUMS_FILE);
 }
 
+function clearStandaloneSelectionForFiles(fileNames) {
+    const removeSet = new Set(Array.isArray(fileNames) ? fileNames : []);
+    if (removeSet.size === 0) return false;
+    try {
+        const state = require('../state');
+        const playlist = require('./playlist');
+        if (!state.selectedImageFiles || state.selectedImageFiles.size === 0) return false;
+        let changed = false;
+        const nextSelected = [];
+        for (const file of state.selectedImageFiles) {
+            if (removeSet.has(file)) {
+                changed = true;
+            } else {
+                nextSelected.push(file);
+            }
+        }
+        if (changed) {
+            playlist.saveSelectedImages(nextSelected);
+        }
+        return changed;
+    } catch (err) {
+        console.error('[!] Günlük rotasyon seçim sıfırlama hatası:', err.message);
+        return false;
+    }
+}
+
+function getDailyRotationLockedFiles() {
+    if (!cachedAlbums) loadAlbums();
+    const locked = {};
+    for (const album of cachedAlbums) {
+        if (album.schedule && album.schedule.mode === 'daily_rotation') {
+            const files = Array.isArray(album.mediaFiles) ? album.mediaFiles : [];
+            for (const f of files) {
+                if (typeof f === 'string' && !locked[f]) {
+                    locked[f] = { albumId: album.id, albumName: album.name };
+                }
+            }
+        }
+    }
+    return locked;
+}
+
 function notifyPlaylistChanged() {
     if (isNotifying) return;
     isNotifying = true;
@@ -254,28 +296,6 @@ function getAlbum(id) {
     return enrichAlbumStats(album);
 }
 
-function clearAllManualSelections(targetDailyAlbumId = null) {
-    if (!cachedAlbums) loadAlbums();
-    for (const album of cachedAlbums) {
-        if (album.id === targetDailyAlbumId) {
-            album.selectedMediaFiles = [];
-            continue;
-        }
-        const isOtherDaily = Boolean(album.schedule && album.schedule.mode === 'daily_rotation');
-        if (!isOtherDaily) {
-            album.selectedMediaFiles = [];
-            album.isActive = false;
-            album.updatedAt = new Date().toISOString();
-        }
-    }
-    try {
-        const playlist = require('./playlist');
-        playlist.saveSelectedImages([]);
-    } catch (err) {
-        console.error('[!] Manuel galeri seçimleri sıfırlanamadı:', err.message);
-    }
-}
-
 function createAlbum(data) {
     if (!cachedAlbums) loadAlbums();
 
@@ -309,9 +329,11 @@ function createAlbum(data) {
         name,
         description,
         mediaFiles,
-        ...(Array.isArray(data.selectedMediaFiles)
-            ? { selectedMediaFiles: [...new Set(data.selectedMediaFiles.filter(f => typeof f === 'string' && mediaFiles.includes(f)))] }
-            : {}),
+        ...(mode === 'daily_rotation'
+            ? { selectedMediaFiles: [] }
+            : (Array.isArray(data.selectedMediaFiles)
+                ? { selectedMediaFiles: [...new Set(data.selectedMediaFiles.filter(f => typeof f === 'string' && mediaFiles.includes(f)))] }
+                : {})),
         isActive,
         schedule: {
             mode,
@@ -325,14 +347,14 @@ function createAlbum(data) {
         updatedAt: nowIso
     };
 
-    if (newAlbum.isActive && newAlbum.schedule.mode === 'daily_rotation') {
-        computeDailyRotation(newAlbum, getTodayDateString(), true);
+    if (newAlbum.schedule.mode === 'daily_rotation') {
+        clearStandaloneSelectionForFiles(newAlbum.mediaFiles);
+        if (newAlbum.isActive) {
+            computeDailyRotation(newAlbum, getTodayDateString(), true);
+        }
     }
 
     cachedAlbums.push(newAlbum);
-    if (data.clearAllManualSelections === true) {
-        clearAllManualSelections(newAlbum.id);
-    }
     saveAlbums(cachedAlbums);
     activity.logActivity('album', 'Yeni albüm oluşturuldu', `"${name}" (${mediaFiles.length} medya)`);
     notifyPlaylistChanged();
@@ -346,6 +368,7 @@ function updateAlbum(id, data) {
     if (index === -1) return null;
 
     const current = cachedAlbums[index];
+    const wasDaily = Boolean(current.schedule && current.schedule.mode === 'daily_rotation');
 
     if (data.name !== undefined) {
         const name = typeof data.name === 'string' ? data.name.trim() : '';
@@ -397,13 +420,17 @@ function updateAlbum(id, data) {
 
     current.updatedAt = new Date().toISOString();
 
-    if (current.isActive && current.schedule.mode === 'daily_rotation') {
-        const shouldForce = data.schedule !== undefined || data.mediaFiles !== undefined;
-        computeDailyRotation(current, getTodayDateString(), shouldForce);
-    }
-
-    if (data.clearAllManualSelections === true) {
-        clearAllManualSelections(current.id);
+    const isDailyNow = Boolean(current.schedule && current.schedule.mode === 'daily_rotation');
+    if (isDailyNow) {
+        // Günlük rotasyon modunda manuel albüm ve galeri seçimleri sıfırlanır; yalnızca rotasyon görselleri geçerlidir
+        current.selectedMediaFiles = [];
+        if (!wasDaily || data.schedule !== undefined || data.mediaFiles !== undefined) {
+            clearStandaloneSelectionForFiles(current.mediaFiles);
+        }
+        if (current.isActive) {
+            const shouldForce = !wasDaily || data.schedule !== undefined || data.mediaFiles !== undefined;
+            computeDailyRotation(current, getTodayDateString(), shouldForce);
+        }
     }
 
     saveAlbums(cachedAlbums);
@@ -469,8 +496,12 @@ function addMediaToAlbum(id, newFiles) {
 
     if (addedCount > 0) {
         album.updatedAt = new Date().toISOString();
-        if (album.isActive && album.schedule.mode === 'daily_rotation') {
-            computeDailyRotation(album, getTodayDateString(), true);
+        if (album.schedule && album.schedule.mode === 'daily_rotation') {
+            album.selectedMediaFiles = [];
+            clearStandaloneSelectionForFiles(fileList);
+            if (album.isActive) {
+                computeDailyRotation(album, getTodayDateString(), true);
+            }
         }
         saveAlbums(cachedAlbums);
         activity.logActivity('album', 'Albüme medya eklendi', `"${album.name}" (+${addedCount} medya)`);
@@ -578,17 +609,8 @@ function deselectMediaFromActiveAlbums(fileNames) {
         if (!album.isActive) continue;
 
         if (album.schedule && album.schedule.mode === 'daily_rotation') {
-            const activeRot = Array.isArray(album.schedule.activeRotationFiles) ? album.schedule.activeRotationFiles : [];
-            const remaining = activeRot.filter(f => !removeSet.has(f));
-            if (remaining.length !== activeRot.length) {
-                if (remaining.length === 0) {
-                    album.isActive = false;
-                } else {
-                    album.schedule.activeRotationFiles = remaining;
-                }
-                album.updatedAt = new Date().toISOString();
-                changed = true;
-            }
+            // Günlük rotasyon modundaki albüm medyaları manuel olarak değiştirilemez
+            continue;
         } else if (Array.isArray(album.selectedMediaFiles)) {
             const remaining = album.selectedMediaFiles.filter(f => !removeSet.has(f));
             if (remaining.length !== album.selectedMediaFiles.length) {
@@ -628,6 +650,7 @@ module.exports = {
     getActiveAlbumMediaFiles,
     getAlbum,
     getAlbums,
+    getDailyRotationLockedFiles,
     getTodayDateString,
     loadAlbums,
     removeMediaFromAlbum,

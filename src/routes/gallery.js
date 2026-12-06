@@ -29,10 +29,18 @@ router.get('/api/gallery', auth.requireAuth, (req, res) => {
         const images = media.listImageFiles(files);
         const availableSet = new Set(images);
         const albumActiveImages = album.getActiveAlbumMediaFiles().filter(f => availableSet.has(f));
+        const rawLocked = album.getDailyRotationLockedFiles();
+        const dailyRotationLockedFiles = {};
+        for (const [fileName, info] of Object.entries(rawLocked)) {
+            if (availableSet.has(fileName)) {
+                dailyRotationLockedFiles[fileName] = info;
+            }
+        }
         res.json({
             images,
             selectedImages: images.filter(fileName => state.selectedImageFiles.has(fileName)),
             albumActiveImages,
+            dailyRotationLockedFiles,
             metadata: state.mediaMetadata
         });
     });
@@ -83,9 +91,17 @@ router.put('/api/gallery/selection', auth.requireAuth, (req, res) => {
             return res.status(400).json({ success: false, error: 'Seçilen görsellerden bazıları artık mevcut değil.' });
         }
 
-        const selection = [...new Set(requestedImages)];
+        const rawLocked = album.getDailyRotationLockedFiles();
+        const dailyRotationLockedFiles = {};
+        for (const [fileName, info] of Object.entries(rawLocked)) {
+            if (availableImages.has(fileName)) {
+                dailyRotationLockedFiles[fileName] = info;
+            }
+        }
+        // Günlük rotasyon modundaki albümlere bağlı medyalar manuel galeri seçimine eklenemez veya çıkarılamaz
+        const selection = [...new Set(requestedImages)].filter(fileName => !dailyRotationLockedFiles[fileName]);
         const removedAlbumImages = Array.isArray(req.body && req.body.removedAlbumImages)
-            ? req.body.removedAlbumImages.filter(f => typeof f === 'string' && path.basename(f) === f)
+            ? req.body.removedAlbumImages.filter(f => typeof f === 'string' && path.basename(f) === f && !dailyRotationLockedFiles[f])
             : [];
         if (removedAlbumImages.length > 0) {
             album.deselectMediaFromActiveAlbums(removedAlbumImages);
@@ -117,7 +133,7 @@ router.put('/api/gallery/selection', auth.requireAuth, (req, res) => {
             broadcast.clearCurrentBroadcast();
         }
         const albumActiveImages = album.getActiveAlbumMediaFiles().filter(f => availableImages.has(f));
-        res.json({ success: true, selectedImages: selection, albumActiveImages });
+        res.json({ success: true, selectedImages: selection, albumActiveImages, dailyRotationLockedFiles });
     });
 });
 

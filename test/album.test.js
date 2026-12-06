@@ -265,9 +265,6 @@ test('Playlist Entegrasyonu: Günlük rotasyon aktifleştirildiğinde seçilen g
     const imgB = realImages[1];
 
     const backupSelection = new Set(state.selectedImageFiles);
-    const backupSelectedFileRaw = fs.existsSync(cfg.SELECTED_IMAGES_FILE)
-        ? fs.readFileSync(cfg.SELECTED_IMAGES_FILE, 'utf8')
-        : null;
     const backupLastBroadcast = { ...state.lastBroadcast };
     const backupAlbums = [...albumService.loadAlbums()];
 
@@ -290,9 +287,6 @@ test('Playlist Entegrasyonu: Günlük rotasyon aktifleştirildiğinde seçilen g
         try { albumService.deleteAlbum(created.id); } catch (e) {}
         albumService.saveAlbums(backupAlbums);
         state.selectedImageFiles = backupSelection;
-        if (backupSelectedFileRaw !== null) {
-            try { fs.writeFileSync(cfg.SELECTED_IMAGES_FILE, backupSelectedFileRaw); } catch (e) {}
-        }
         state.lastBroadcast = backupLastBroadcast;
         if (state.slideshowTimer) {
             clearTimeout(state.slideshowTimer);
@@ -326,16 +320,6 @@ test('Playlist Entegrasyonu: Günlük rotasyon aktifleştirildiğinde seçilen g
     const reopenedDaily = albumService.updateAlbum(created.id, { isActive: true });
     assert.deepStrictEqual(reopenedDaily.schedule.activeRotationFiles, beforeRename);
     assert.deepStrictEqual(playlist.getActiveSelectedImages(), beforeRename);
-
-    // clearAllManualSelections: true ile açıldığında tüm manuel galeri seçimleri sıfırlanır, yalnızca rotasyon görselleri yayında kalır
-    state.selectedImageFiles = new Set([imgA, imgB]);
-    const refreshedDaily = albumService.updateAlbum(created.id, {
-        isActive: true,
-        clearAllManualSelections: true,
-        schedule: { mode: 'daily_rotation', dailyCount: 1, rotationOrder: 'sequential' }
-    });
-    assert.strictEqual(state.selectedImageFiles.size, 0);
-    assert.deepStrictEqual(playlist.getActiveSelectedImages(), refreshedDaily.schedule.activeRotationFiles);
 });
 
 test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıldığında korunur ve açıldığında tekrar yayınlanır', async (t) => {
@@ -352,9 +336,6 @@ test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıld
     const imgB = realImages[1];
 
     const backupSelection = new Set(state.selectedImageFiles);
-    const backupSelectedFileRaw = fs.existsSync(cfg.SELECTED_IMAGES_FILE)
-        ? fs.readFileSync(cfg.SELECTED_IMAGES_FILE, 'utf8')
-        : null;
     const backupLastBroadcast = { ...state.lastBroadcast };
     const backupAlbums = [...albumService.loadAlbums()];
 
@@ -374,9 +355,6 @@ test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıld
         try { albumService.deleteAlbum(created.id); } catch (e) {}
         albumService.saveAlbums(backupAlbums);
         state.selectedImageFiles = backupSelection;
-        if (backupSelectedFileRaw !== null) {
-            try { fs.writeFileSync(cfg.SELECTED_IMAGES_FILE, backupSelectedFileRaw); } catch (e) {}
-        }
         state.lastBroadcast = backupLastBroadcast;
         if (state.slideshowTimer) {
             clearTimeout(state.slideshowTimer);
@@ -420,4 +398,97 @@ test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıld
         if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
         srv.close();
     }
+});
+
+test('Günlük Rotasyon Kilidi: Rotasyon açılınca albüm ve galeri seçimleri sıfırlanır, yalnızca rotasyon görselleri görünür ve manuel değişiklik engellenir', async (t) => {
+    let realImages = [];
+    try {
+        realImages = fs.readdirSync(cfg.IMAGES_DIR).filter(f => /\.(jpg|jpeg|png|webp)$/i.test(f));
+    } catch (e) {}
+
+    if (realImages.length < 3) {
+        return;
+    }
+
+    const imgA = realImages[0];
+    const imgB = realImages[1];
+    const imgC = realImages[2]; // Albüm dışı bağımsız görsel
+
+    const backupSelection = new Set(state.selectedImageFiles);
+    const backupLastBroadcast = { ...state.lastBroadcast };
+    const backupAlbums = [...albumService.loadAlbums()];
+
+    albumService.saveAlbums([]);
+    playlist.saveSelectedImages([imgA, imgB, imgC]);
+    state.lastBroadcast = { fileName: null, time: null };
+
+    const created = albumService.createAlbum({
+        name: 'Rotasyon Kilit Testi',
+        mediaFiles: [imgA, imgB],
+        selectedMediaFiles: [imgA, imgB],
+        isActive: true,
+        schedule: { mode: 'all', dailyCount: 1, rotationOrder: 'sequential' }
+    });
+
+    const galleryRouter = require('../src/routes/gallery');
+    const app = express();
+    app.use(express.json());
+    app.use(galleryRouter);
+    const srv = http.createServer(app);
+    await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+    const token = auth.registerToken();
+    const baseUrl = `http://127.0.0.1:${srv.address().port}`;
+
+    t.after(() => {
+        auth.activeTokens.delete(token);
+        if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
+        srv.close();
+        try { albumService.deleteAlbum(created.id); } catch (e) {}
+        albumService.saveAlbums(backupAlbums);
+        playlist.saveSelectedImages([...backupSelection]);
+        state.lastBroadcast = backupLastBroadcast;
+        if (state.slideshowTimer) {
+            clearTimeout(state.slideshowTimer);
+            state.slideshowTimer = null;
+        }
+    });
+
+    // Günlük rotasyon açıldığında (dailyCount: 1):
+    // 1) Albümün manuel selectedMediaFiles alanı sıfırlanmalı
+    // 2) Albüme ait imgA ve imgB ana galeri seçiminden (state.selectedImageFiles) temizlenmeli, albüm dışı imgC korunmalı
+    // 3) Yalnızca rotasyona dahil edilen 1 görsel albumActiveImages içinde dönmeli
+    const rotated = albumService.updateAlbum(created.id, {
+        isActive: true,
+        schedule: { mode: 'daily_rotation', dailyCount: 1, rotationOrder: 'sequential' }
+    });
+    assert.deepStrictEqual(rotated.selectedMediaFiles, []);
+    assert.strictEqual(rotated.schedule.activeRotationFiles.length, 1);
+    assert.strictEqual(state.selectedImageFiles.has(imgA), false);
+    assert.strictEqual(state.selectedImageFiles.has(imgB), false);
+    assert.strictEqual(state.selectedImageFiles.has(imgC), true);
+
+    const rotFile = rotated.schedule.activeRotationFiles[0];
+    const nonRotFile = rotFile === imgA ? imgB : imgA;
+
+    const resGal = await fetch(`${baseUrl}/api/gallery`, { headers: { 'x-admin-token': token } });
+    const bodyGal = await resGal.json();
+    assert.deepStrictEqual(bodyGal.selectedImages, [imgC]);
+    assert.deepStrictEqual(bodyGal.albumActiveImages, [rotFile]);
+    assert.strictEqual(bodyGal.dailyRotationLockedFiles[imgA].albumId, created.id);
+    assert.strictEqual(bodyGal.dailyRotationLockedFiles[imgB].albumId, created.id);
+    assert.strictEqual(bodyGal.dailyRotationLockedFiles[imgC], undefined);
+
+    // PUT /api/gallery/selection ile rotasyon dışı albüm görselini ekleme veya rotasyon görselini çıkarma girişimleri yoksayılmalı
+    const resPut = await fetch(`${baseUrl}/api/gallery/selection`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
+        body: JSON.stringify({
+            selectedImages: [imgC, nonRotFile],
+            removedAlbumImages: [rotFile]
+        })
+    });
+    const bodyPut = await resPut.json();
+    assert.strictEqual(bodyPut.success, true);
+    assert.deepStrictEqual(bodyPut.selectedImages, [imgC]);
+    assert.deepStrictEqual(bodyPut.albumActiveImages, [rotFile]);
 });
