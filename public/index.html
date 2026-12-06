@@ -2200,9 +2200,9 @@
         .albums-toolbar {
             display: flex;
             flex-wrap: wrap;
-            justify-content: space-between;
+            justify-content: flex-start;
             align-items: center;
-            gap: 12px;
+            gap: 14px;
             background: #f8fafc;
             border: 1px solid #e2e8f0;
             border-radius: 10px;
@@ -3616,16 +3616,16 @@
             <!-- 2.A: Albümler Kart Listesi Görünümü -->
             <div id="albumsListView">
                 <div class="albums-toolbar">
-                    <div class="albums-toolbar-info">
-                        <p class="albums-info-text">Medyalarınızı albümlerde gruplayın; manuel seçim veya günlük rotasyonla yayınlayın.</p>
-                    </div>
                     <div class="albums-toolbar-actions">
                         <button class="btn btn-primary" type="button" onclick="openAlbumInlineEditor(null)">
                             <svg class="icon"><use href="#icon-plus"></use></svg>
                             <span>Yeni Albüm Oluştur</span>
                         </button>
-                        <span id="albumsStatus" class="gallery-status" role="status" aria-live="polite"></span>
                     </div>
+                    <div class="albums-toolbar-info">
+                        <p class="albums-info-text">Medyalarınızı albümlerde gruplayın; manuel seçim veya günlük rotasyonla yayınlayın.</p>
+                    </div>
+                    <span id="albumsStatus" class="gallery-status" role="status" aria-live="polite" style="margin-left: auto;"></span>
                 </div>
                 <div class="albums-grid" id="albumsGrid"></div>
             </div>
