@@ -581,19 +581,30 @@ function removeMediaFromAlbum(id, fileName) {
     return enrichAlbumStats(album);
 }
 
-function removeMediaFromAllAlbums(fileName) {
+function removeManyMediaFromAllAlbums(fileNames) {
     if (!cachedAlbums) loadAlbums();
+    const removeSet = new Set(Array.isArray(fileNames) ? fileNames : []);
+    if (removeSet.size === 0) return false;
+
     let changed = false;
+    const today = getTodayDateString();
 
     for (const album of cachedAlbums) {
-        if (album.mediaFiles && album.mediaFiles.includes(fileName)) {
-            album.mediaFiles = album.mediaFiles.filter(f => f !== fileName);
+        if (Array.isArray(album.mediaFiles) && album.mediaFiles.some(f => removeSet.has(f))) {
+            album.mediaFiles = album.mediaFiles.filter(f => !removeSet.has(f));
+            let rotationAffected = false;
             if (album.schedule && Array.isArray(album.schedule.activeRotationFiles)) {
-                album.schedule.activeRotationFiles = album.schedule.activeRotationFiles.filter(f => f !== fileName);
+                const beforeRot = album.schedule.activeRotationFiles.length;
+                album.schedule.activeRotationFiles = album.schedule.activeRotationFiles.filter(f => !removeSet.has(f));
+                rotationAffected = album.schedule.activeRotationFiles.length !== beforeRot;
             }
             if (Array.isArray(album.selectedMediaFiles)) {
-                album.selectedMediaFiles = album.selectedMediaFiles.filter(f => f !== fileName);
+                album.selectedMediaFiles = album.selectedMediaFiles.filter(f => !removeSet.has(f));
             }
+            if (album.isActive && album.schedule && album.schedule.mode === 'daily_rotation' && rotationAffected) {
+                computeDailyRotation(album, today, true);
+            }
+            album.updatedAt = new Date().toISOString();
             changed = true;
         }
     }
@@ -602,6 +613,11 @@ function removeMediaFromAllAlbums(fileName) {
         saveAlbums(cachedAlbums);
         notifyPlaylistChanged();
     }
+    return changed;
+}
+
+function removeMediaFromAllAlbums(fileName) {
+    return removeManyMediaFromAllAlbums([fileName]);
 }
 
 function getActiveAlbumMediaFiles() {
@@ -696,6 +712,7 @@ module.exports = {
     getMediaAlbumMap,
     getTodayDateString,
     loadAlbums,
+    removeManyMediaFromAllAlbums,
     removeMediaFromAlbum,
     removeMediaFromAllAlbums,
     saveAlbums,

@@ -5,6 +5,7 @@ const sharp = require('sharp');
 const cfg = require('../config');
 const activity = require('../services/activity');
 const auth = require('../services/auth');
+const broadcast = require('../services/broadcast');
 const media = require('../services/media');
 const playlist = require('../services/playlist');
 const slideshow = require('../services/slideshow');
@@ -293,6 +294,120 @@ router.delete('/api/images/:name', auth.requireAuth, (req, res) => {
         return res.json({ success: true });
     }
     res.status(404).json({ error: "Dosya bulunamadı" });
+});
+
+// 3b. Toplu Medya Silme (Tek istekte disk, önizleme, galeri seçimi, albümler ve yayın güncellemesi)
+router.post('/api/images/bulk-delete', auth.requireAuth, (req, res) => {
+    const rawList = req.body && req.body.fileNames;
+    if (!Array.isArray(rawList) || rawList.length === 0) {
+        return res.status(400).json({ success: false, error: 'Silinecek medya listesi boş veya geçersiz.' });
+    }
+    if (rawList.length > 500) {
+        return res.status(400).json({ success: false, error: 'Tek seferde en fazla 500 medya silinebilir.' });
+    }
+
+    const uniqueNames = [...new Set(rawList)];
+    const invalidNames = uniqueNames.filter(
+        fn => typeof fn !== 'string' || !fn || path.basename(fn) !== fn || !media.isSupportedImage(fn)
+    );
+    if (invalidNames.length > 0) {
+        return res.status(400).json({ success: false, error: 'Silme listesinde geçersiz dosya adı bulunuyor.' });
+    }
+
+    const deleted = [];
+    const failed = [];
+    let metadataChanged = false;
+
+    for (const fileName of uniqueNames) {
+        const filePath = path.join(cfg.IMAGES_DIR, fileName);
+        if (!fs.existsSync(filePath)) {
+            failed.push({ fileName, error: 'Dosya bulunamadı.' });
+            continue;
+        }
+        try {
+            fs.unlinkSync(filePath);
+            const thumbPath = path.join(cfg.THUMBNAILS_DIR, fileName);
+            const thumbJpg = path.join(cfg.THUMBNAILS_DIR, fileName + '.jpg');
+            if (fs.existsSync(thumbPath)) {
+                try { fs.unlinkSync(thumbPath); } catch (e) {}
+            }
+            if (fs.existsSync(thumbJpg)) {
+                try { fs.unlinkSync(thumbJpg); } catch (e) {}
+            }
+            if (state.mediaMetadata[fileName]) {
+                delete state.mediaMetadata[fileName];
+                metadataChanged = true;
+            }
+            deleted.push(fileName);
+        } catch (err) {
+            failed.push({ fileName, error: err && err.message ? err.message : 'Dosya silinemedi.' });
+        }
+    }
+
+    if (deleted.length === 0) {
+        return res.status(404).json({
+            success: false,
+            deleted: [],
+            deletedCount: 0,
+            failed,
+            error: 'Silinecek dosya bulunamadı.'
+        });
+    }
+
+    if (metadataChanged) {
+        try { media.saveMediaMetadata(); } catch (e) {}
+    }
+
+    const deletedSet = new Set(deleted);
+    let selectionChanged = false;
+    for (const fn of deleted) {
+        if (state.selectedImageFiles.has(fn)) {
+            selectionChanged = true;
+            break;
+        }
+    }
+    if (selectionChanged) {
+        try {
+            playlist.saveSelectedImages([...state.selectedImageFiles].filter(fn => !deletedSet.has(fn)));
+        } catch (e) {
+            console.error('[!] Toplu silme sonrası seçim kaydedilemedi:', e.message);
+        }
+    }
+
+    let albumsNotified = false;
+    try {
+        const album = require('../services/album');
+        albumsNotified = Boolean(album.removeManyMediaFromAllAlbums(deleted));
+    } catch (e) {}
+
+    if (!albumsNotified) {
+        const activeList = playlist.getActiveSelectedImages();
+        if (activeList.length === 0) {
+            broadcast.clearCurrentBroadcast();
+        } else if (state.lastBroadcast.fileName && deletedSet.has(state.lastBroadcast.fileName)) {
+            state.currentImageIndex = 1 % activeList.length;
+            if (!state.isPlaybackPaused && !state.isImagePinned) {
+                slideshow.broadcastImage(activeList[0]);
+            } else {
+                state.lastBroadcast = { fileName: activeList[0], time: Date.now() };
+                broadcast.broadcastStreamStatus({ currentImage: activeList[0] });
+            }
+        }
+        broadcast.broadcastDashboardUpdate();
+    }
+
+    activity.logActivity(
+        'delete',
+        deleted.length === 1 ? 'Görsel silindi' : 'Toplu görsel silindi',
+        deleted.length === 1 ? deleted[0] : `${deleted.length} medya silindi`
+    );
+
+    return res.json({
+        success: true,
+        deleted,
+        deletedCount: deleted.length,
+        failed
+    });
 });
 
 // 4. Web Panelinden Manuel Tetikleme (Seçilen Resmi Anında Ekrana Bas)

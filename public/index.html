@@ -6270,21 +6270,25 @@
             const failed = [];
 
             try {
-                for (const fn of toDelete) {
-                    try {
-                        const res = await fetch(`/api/images/${encodeURIComponent(fn)}`, {
-                            method: 'DELETE',
-                            headers: getAuthHeaders()
-                        });
-                        if (handleApiError(res)) return;
-                        if (!res.ok) {
-                            const data = await res.json().catch(() => ({}));
-                            failed.push(`${fn}: ${data.error || 'Silinemedi'}`);
-                        }
-                    } catch (err) {
-                        failed.push(`${fn}: Bağlantı hatası`);
-                    }
+                const res = await fetch('/api/images/bulk-delete', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...getAuthHeaders()
+                    },
+                    body: JSON.stringify({ fileNames: toDelete })
+                });
+                if (handleApiError(res)) return;
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    failed.push(data.error || 'Seçilen medyalar silinemedi.');
+                } else if (Array.isArray(data.failed) && data.failed.length > 0) {
+                    data.failed.forEach(item => {
+                        failed.push(`${item.fileName}: ${item.error || 'Silinemedi'}`);
+                    });
                 }
+            } catch (err) {
+                failed.push('Sunucuya bağlanılamadı.');
             } finally {
                 if (btn) btn.disabled = false;
             }
