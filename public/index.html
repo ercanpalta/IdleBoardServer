@@ -4177,10 +4177,6 @@
                                 </button>
                             </div>
                         </div>
-                        <div id="serverReleaseNotesWrap" class="update-notes-box" style="display: none;">
-                            <div class="update-notes-title">Sürüm Notları:</div>
-                            <div class="update-notes-body" id="serverReleaseNotes"></div>
-                        </div>
                     </div>
 
                     <!-- Ekran İstemcisi Güncellemesi -->
@@ -4200,17 +4196,13 @@
                                 </button>
                             </div>
                         </div>
-                        <div id="clientReleaseNotesWrap" class="update-notes-box" style="display: none;">
-                            <div class="update-notes-title">Sürüm Notları:</div>
-                            <div class="update-notes-body" id="clientReleaseNotes"></div>
-                        </div>
                     </div>
 
                     <!-- Alt Bilgi & Manuel Denetim Butonu -->
                     <div class="settings-item settings-item-footer">
                         <div class="settings-item-info">
                             <span class="settings-item-title" style="font-size: 13px; font-weight: 500;">Otomatik Denetim Durumu</span>
-                            <p class="settings-item-desc" id="updateLastCheckedText">GitHub Releases üzerinden denetleniyor.</p>
+                            <p class="settings-item-desc" id="updateLastCheckedText">Güncellemeler otomatik olarak denetleniyor.</p>
                         </div>
                         <div class="settings-item-controls">
                             <button type="button" class="btn btn-secondary" id="btnCheckUpdatesManual" onclick="checkUpdatesManual()" style="padding: 6px 14px; font-size: 13px;">
@@ -11140,8 +11132,6 @@
             const serverBadge = document.getElementById('serverVersionBadge');
             const serverDesc = document.getElementById('serverVersionDesc');
             const btnUpdateServer = document.getElementById('btnUpdateServer');
-            const serverNotesWrap = document.getElementById('serverReleaseNotesWrap');
-            const serverNotesBody = document.getElementById('serverReleaseNotes');
 
             if (serverBadge) {
                 if (serverHasUpdate) {
@@ -11161,15 +11151,6 @@
                 btnUpdateServer.style.display = serverHasUpdate ? 'inline-flex' : 'none';
             }
 
-            if (serverNotesWrap && serverNotesBody) {
-                if (serverHasUpdate && server.releaseNotes) {
-                    serverNotesBody.innerText = server.releaseNotes;
-                    serverNotesWrap.style.display = 'block';
-                } else {
-                    serverNotesWrap.style.display = 'none';
-                }
-            }
-
             // 2. Ekran İstemcisi güncellemesi bilgileri
             const client = data.client || {};
             const connectedCount = client.connectedClientCount || 0;
@@ -11182,8 +11163,6 @@
             const clientBadge = document.getElementById('clientVersionBadge');
             const clientDesc = document.getElementById('clientVersionDesc');
             const btnUpdateClient = document.getElementById('btnUpdateClient');
-            const clientNotesWrap = document.getElementById('clientReleaseNotesWrap');
-            const clientNotesBody = document.getElementById('clientReleaseNotes');
 
             if (clientBadge) {
                 if (clientHasUpdate) {
@@ -11211,20 +11190,11 @@
                 btnUpdateClient.style.display = clientHasUpdate ? 'inline-flex' : 'none';
             }
 
-            if (clientNotesWrap && clientNotesBody) {
-                if (clientHasUpdate && client.releaseNotes) {
-                    clientNotesBody.innerText = client.releaseNotes;
-                    clientNotesWrap.style.display = 'block';
-                } else {
-                    clientNotesWrap.style.display = 'none';
-                }
-            }
-
             // 3. Son kontrol zamanı
             const lastCheckedEl = document.getElementById('updateLastCheckedText');
             if (lastCheckedEl && data.lastChecked) {
                 const date = new Date(data.lastChecked);
-                lastCheckedEl.innerText = 'Son kontrol: ' + date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) + ' (GitHub Releases)';
+                lastCheckedEl.innerText = 'Son kontrol: ' + date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
             }
 
             // 4. Global Banner Kontrolü
@@ -11329,7 +11299,7 @@
             openUpdateModal(
                 'Sunucu Güncellemesini Onayla',
                 'IdleBoard Sunucu v' + server.latestVersion + ' sürümüne güncellenecek',
-                'Sunucu yeni sürüm paketini GitHub Releases üzerinden indirecek, mevcut verileri ve görselleri koruyarak kendisini güncelleyecek ve yeniden başlatacaktır.<br><br><strong>Not:</strong> Yeniden başlatma işlemi yaklaşık 5-10 saniye sürer. Bu süreçte web paneli bağlantısı geçici olarak kesilecek ve işlem bittiğinde sayfa otomatik olarak yenilenecektir.',
+                'Sunucu yeni sürüm paketini indirecek, mevcut verileri ve görselleri koruyarak kendisini güncelleyecek ve yeniden başlatacaktır.<br><br><strong>Not:</strong> Yeniden başlatma işlemi yaklaşık 5-10 saniye sürer. Bu süreçte web paneli bağlantısı geçici olarak kesilecek ve işlem bittiğinde sayfa otomatik olarak yenilenecektir.',
                 doExecuteServerUpdate
             );
         }
@@ -11385,7 +11355,7 @@
             openUpdateModal(
                 'Ekran İstemcisi Güncellemesini Onayla',
                 'IdleBoard Ekran İstemcisi v' + client.latestVersion + ' sürümüne güncellenecek',
-                'Tüm bağlı ekran istemcilerine <strong>v' + escapeHtml(client.latestVersion) + '</strong> sürümüne güncellenme talimatı iletilecektir.<br><br>Ekran istemcileri yeni sürüm zip paketini GitHub Releases üzerinden indirecek, yerel önbellek ve ayarlarını koruyarak kendilerini otomatik olarak güncelleyip yeniden başlatacaktır.<br><br><strong>Bağlı Ekran Sayısı:</strong> ' + (client.connectedClientCount || 0),
+                'Tüm bağlı ekran istemcilerine <strong>v' + escapeHtml(client.latestVersion) + '</strong> sürümüne güncellenme talimatı iletilecektir.<br><br>Ekran istemcileri yeni sürüm paketini indirecek, yerel önbellek ve ayarlarını koruyarak kendilerini otomatik olarak güncelleyip yeniden başlatacaktır.<br><br><strong>Bağlı Ekran Sayısı:</strong> ' + (client.connectedClientCount || 0),
                 doExecuteClientUpdate
             );
         }
