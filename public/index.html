@@ -2867,6 +2867,23 @@
             gap: 8px;
             flex-wrap: wrap;
         }
+        .gallery-toolbar-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-left: auto;
+        }
+        .gallery-toolbar-actions > button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            margin: 0;
+        }
+        .gallery-toolbar-actions > button[hidden] {
+            display: none !important;
+        }
         .album-inline-media-card {
             position: relative;
             border: 2px solid transparent !important;
