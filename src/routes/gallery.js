@@ -36,11 +36,19 @@ router.get('/api/gallery', auth.requireAuth, (req, res) => {
                 dailyRotationLockedFiles[fileName] = info;
             }
         }
+        const rawAlbumMap = album.getMediaAlbumMap();
+        const mediaAlbumMap = {};
+        for (const [fileName, info] of Object.entries(rawAlbumMap)) {
+            if (availableSet.has(fileName)) {
+                mediaAlbumMap[fileName] = info;
+            }
+        }
         res.json({
             images,
             selectedImages: images.filter(fileName => state.selectedImageFiles.has(fileName)),
             albumActiveImages,
             dailyRotationLockedFiles,
+            mediaAlbumMap,
             metadata: state.mediaMetadata
         });
     });
@@ -133,7 +141,14 @@ router.put('/api/gallery/selection', auth.requireAuth, (req, res) => {
             broadcast.clearCurrentBroadcast();
         }
         const albumActiveImages = album.getActiveAlbumMediaFiles().filter(f => availableImages.has(f));
-        res.json({ success: true, selectedImages: selection, albumActiveImages, dailyRotationLockedFiles });
+        const rawAlbumMap = album.getMediaAlbumMap();
+        const mediaAlbumMap = {};
+        for (const [fileName, info] of Object.entries(rawAlbumMap)) {
+            if (availableImages.has(fileName)) {
+                mediaAlbumMap[fileName] = info;
+            }
+        }
+        res.json({ success: true, selectedImages: selection, albumActiveImages, dailyRotationLockedFiles, mediaAlbumMap });
     });
 });
 

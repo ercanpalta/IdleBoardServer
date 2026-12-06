@@ -492,3 +492,95 @@ test('Günlük Rotasyon Kilidi: Rotasyon açılınca albüm ve galeri seçimleri
     assert.deepStrictEqual(bodyPut.selectedImages, [imgC]);
     assert.deepStrictEqual(bodyPut.albumActiveImages, [rotFile]);
 });
+
+test('Tekil Albüm Sahipliği: Bir medya birden fazla albüme eklenemez ve /api/gallery mediaAlbumMap döner', async (t) => {
+    let realImages = [];
+    try {
+        realImages = fs.readdirSync(cfg.IMAGES_DIR).filter(f => /\.(jpg|jpeg|png|webp)$/i.test(f));
+    } catch (e) {}
+
+    if (realImages.length < 2) {
+        return;
+    }
+
+    const imgA = realImages[0];
+    const imgB = realImages[1];
+
+    const backupSelection = new Set(state.selectedImageFiles);
+    const backupLastBroadcast = { ...state.lastBroadcast };
+    const backupAlbums = [...albumService.loadAlbums()];
+
+    albumService.saveAlbums([]);
+
+    const galleryRouter = require('../src/routes/gallery');
+    const app = express();
+    app.use(express.json());
+    app.use(albumRouter);
+    app.use(galleryRouter);
+    const srv = http.createServer(app);
+    await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+    const token = auth.registerToken();
+    const baseUrl = `http://127.0.0.1:${srv.address().port}`;
+    const headers = { 'Content-Type': 'application/json', 'x-admin-token': token };
+
+    t.after(() => {
+        auth.activeTokens.delete(token);
+        if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
+        srv.close();
+        albumService.saveAlbums(backupAlbums);
+        state.selectedImageFiles = backupSelection;
+        state.lastBroadcast = backupLastBroadcast;
+        if (state.slideshowTimer) {
+            clearTimeout(state.slideshowTimer);
+            state.slideshowTimer = null;
+        }
+    });
+
+    // Albüm 1 imgA ile oluşturulur
+    const alb1 = albumService.createAlbum({
+        name: 'Birinci Albüm',
+        mediaFiles: [imgA],
+        isActive: false
+    });
+
+    // GET /api/gallery mediaAlbumMap içinde imgA -> Birinci Albüm dönmeli, imgB boş olmalı
+    const resGal = await fetch(`${baseUrl}/api/gallery`, { headers: { 'x-admin-token': token } });
+    const bodyGal = await resGal.json();
+    assert.deepStrictEqual(bodyGal.mediaAlbumMap[imgA], { albumId: alb1.id, albumName: 'Birinci Albüm' });
+    assert.strictEqual(bodyGal.mediaAlbumMap[imgB], undefined);
+
+    // Aynı imgA ile ikinci albüm oluşturma reddedilmeli (400)
+    const resDupCreate = await fetch(`${baseUrl}/api/albums`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'İkinci Albüm', mediaFiles: [imgA] })
+    });
+    assert.strictEqual(resDupCreate.status, 400);
+
+    // İkinci albüm imgB ile oluşturulabilmeli
+    const alb2 = albumService.createAlbum({
+        name: 'İkinci Albüm',
+        mediaFiles: [imgB],
+        isActive: false
+    });
+
+    // İkinci albüme PUT veya POST /media ile imgA ekleme reddedilmeli (400)
+    const resDupUpdate = await fetch(`${baseUrl}/api/albums/${alb2.id}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ mediaFiles: [imgB, imgA] })
+    });
+    assert.strictEqual(resDupUpdate.status, 400);
+
+    const resDupAdd = await fetch(`${baseUrl}/api/albums/${alb2.id}/media`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ mediaFiles: [imgA] })
+    });
+    assert.strictEqual(resDupAdd.status, 400);
+
+    // Albüm 1'den imgA çıkarıldıktan sonra Albüm 2'ye eklenebilmeli
+    albumService.removeMediaFromAlbum(alb1.id, imgA);
+    const updatedAlb2 = albumService.addMediaToAlbum(alb2.id, [imgA]);
+    assert.strictEqual(updatedAlb2.mediaFiles.includes(imgA), true);
+});

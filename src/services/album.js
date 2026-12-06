@@ -45,9 +45,20 @@ function loadAlbums() {
 
 function saveAlbums(albums) {
     cachedAlbums = albums;
+    const payload = JSON.stringify(albums, null, 2);
     const tempFile = `${cfg.ALBUMS_FILE}.${process.pid}.tmp`;
-    fs.writeFileSync(tempFile, JSON.stringify(albums, null, 2), { mode: 0o600 });
-    fs.renameSync(tempFile, cfg.ALBUMS_FILE);
+    fs.writeFileSync(tempFile, payload, { mode: 0o600 });
+    try {
+        fs.renameSync(tempFile, cfg.ALBUMS_FILE);
+    } catch (err) {
+        if (err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES')) {
+            fs.writeFileSync(cfg.ALBUMS_FILE, payload, { mode: 0o600 });
+            try { fs.unlinkSync(tempFile); } catch (e) {}
+            return;
+        }
+        try { fs.unlinkSync(tempFile); } catch (e) {}
+        throw err;
+    }
 }
 
 function clearStandaloneSelectionForFiles(fileNames) {
@@ -90,6 +101,32 @@ function getDailyRotationLockedFiles() {
         }
     }
     return locked;
+}
+
+function getMediaAlbumMap(excludeAlbumId = null) {
+    if (!cachedAlbums) loadAlbums();
+    const map = {};
+    for (const album of cachedAlbums) {
+        if (excludeAlbumId && album.id === excludeAlbumId) continue;
+        const files = Array.isArray(album.mediaFiles) ? album.mediaFiles : [];
+        for (const f of files) {
+            if (typeof f === 'string' && !map[f]) {
+                map[f] = { albumId: album.id, albumName: album.name };
+            }
+        }
+    }
+    return map;
+}
+
+function assertMediaNotInOtherAlbums(fileNames, excludeAlbumId = null) {
+    if (!Array.isArray(fileNames) || fileNames.length === 0) return;
+    const ownerMap = getMediaAlbumMap(excludeAlbumId);
+    for (const fileName of fileNames) {
+        const owner = ownerMap[fileName];
+        if (owner) {
+            throw new Error(`"${fileName}" medyası zaten "${owner.albumName}" albümüne dahil edilmiştir. Bir medya aynı anda birden fazla albüme eklenemez.`);
+        }
+    }
 }
 
 function notifyPlaylistChanged() {
@@ -314,6 +351,7 @@ function createAlbum(data) {
     } catch (e) {}
 
     const mediaFiles = [...new Set(rawFiles.filter(f => typeof f === 'string' && availableFiles.has(f)))];
+    assertMediaNotInOtherAlbums(mediaFiles, null);
     const isActive = typeof data.isActive === 'boolean' ? data.isActive : true;
 
     const scheduleData = data.schedule || {};
@@ -388,7 +426,9 @@ function updateAlbum(id, data) {
             availableFiles = new Set(media.listImageFiles(fs.readdirSync(cfg.IMAGES_DIR)));
         } catch (e) {}
         const rawFiles = Array.isArray(data.mediaFiles) ? data.mediaFiles : [];
-        current.mediaFiles = [...new Set(rawFiles.filter(f => typeof f === 'string' && availableFiles.has(f)))];
+        const nextMediaFiles = [...new Set(rawFiles.filter(f => typeof f === 'string' && availableFiles.has(f)))];
+        assertMediaNotInOtherAlbums(nextMediaFiles, id);
+        current.mediaFiles = nextMediaFiles;
         if (Array.isArray(current.selectedMediaFiles)) {
             const mediaSet = new Set(current.mediaFiles);
             current.selectedMediaFiles = current.selectedMediaFiles.filter(f => mediaSet.has(f));
@@ -483,11 +523,13 @@ function addMediaToAlbum(id, newFiles) {
     } catch (e) {}
 
     const fileList = Array.isArray(newFiles) ? newFiles : [newFiles];
+    const validCandidates = fileList.filter(f => typeof f === 'string' && availableFiles.has(f));
+    assertMediaNotInOtherAlbums(validCandidates, id);
     const existing = new Set(album.mediaFiles || []);
     let addedCount = 0;
 
-    for (const f of fileList) {
-        if (typeof f === 'string' && availableFiles.has(f) && !existing.has(f)) {
+    for (const f of validCandidates) {
+        if (!existing.has(f)) {
             album.mediaFiles.push(f);
             existing.add(f);
             addedCount++;
@@ -651,6 +693,7 @@ module.exports = {
     getAlbum,
     getAlbums,
     getDailyRotationLockedFiles,
+    getMediaAlbumMap,
     getTodayDateString,
     loadAlbums,
     removeMediaFromAlbum,

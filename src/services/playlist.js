@@ -136,9 +136,20 @@ function broadcastActiveImages() {
 }
 
 function saveSelectedImages(imageFiles) {
+    const payload = JSON.stringify(imageFiles, null, 2);
     const temporaryFile = `${cfg.SELECTED_IMAGES_FILE}.${process.pid}.tmp`;
-    fs.writeFileSync(temporaryFile, JSON.stringify(imageFiles, null, 2), { mode: 0o600 });
-    fs.renameSync(temporaryFile, cfg.SELECTED_IMAGES_FILE);
+    fs.writeFileSync(temporaryFile, payload, { mode: 0o600 });
+    try {
+        fs.renameSync(temporaryFile, cfg.SELECTED_IMAGES_FILE);
+    } catch (err) {
+        if (err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES')) {
+            fs.writeFileSync(cfg.SELECTED_IMAGES_FILE, payload, { mode: 0o600 });
+            try { fs.unlinkSync(temporaryFile); } catch (e) {}
+        } else {
+            try { fs.unlinkSync(temporaryFile); } catch (e) {}
+            throw err;
+        }
+    }
     state.selectedImageFiles = new Set(imageFiles);
     broadcastActiveImages();
 }
