@@ -40,7 +40,106 @@ function loadAlbums() {
 
     // Disk üzerindeki geçerli medya dosyaları ile senkronize et
     syncAlbumsWithDiskMedia();
+    normalizeLegacyAlbums();
     return cachedAlbums;
+}
+
+function normalizeLegacyAlbums() {
+    if (!Array.isArray(cachedAlbums) || cachedAlbums.length === 0) return;
+    let albumsChanged = false;
+    const legacySelectedToPromote = [];
+
+    for (const album of cachedAlbums) {
+        if (!album || typeof album !== 'object') continue;
+        if (!album.schedule || typeof album.schedule !== 'object') {
+            album.schedule = {
+                mode: 'all',
+                dailyCount: 1,
+                rotationOrder: 'sequential',
+                lastRotationDate: null,
+                sequentialIndex: 0,
+                activeRotationFiles: []
+            };
+            albumsChanged = true;
+        }
+
+        const isDailyMode = album.schedule.mode === 'daily_rotation';
+        if (isDailyMode && album.isActive === false) {
+            // Eski sistemde yayını kapalı olan günlük rotasyon albümü yeni sistemde rotasyon kapalı olarak başlar
+            album.schedule.mode = 'all';
+            album.isActive = false;
+            albumsChanged = true;
+        } else if (isDailyMode && album.isActive !== true) {
+            album.isActive = true;
+            albumsChanged = true;
+        } else if (!isDailyMode && album.isActive === true) {
+            // Eski sistemde yayında olan manuel albümlerin seçimleri ana seçim listesine aktarılır
+            const mediaList = Array.isArray(album.mediaFiles) ? album.mediaFiles : [];
+            const mediaSet = new Set(mediaList);
+            const selectedToKeep = Array.isArray(album.selectedMediaFiles)
+                ? album.selectedMediaFiles.filter(f => mediaSet.has(f))
+                : mediaList;
+            legacySelectedToPromote.push(...selectedToKeep);
+            album.isActive = false;
+            albumsChanged = true;
+        }
+    }
+
+    if (legacySelectedToPromote.length > 0) {
+        try {
+            const state = require('../state');
+            const playlist = require('./playlist');
+            let selectionChanged = false;
+            const nextSelected = new Set(state.selectedImageFiles || []);
+            for (const f of legacySelectedToPromote) {
+                if (!nextSelected.has(f)) {
+                    nextSelected.add(f);
+                    selectionChanged = true;
+                }
+            }
+            if (selectionChanged) {
+                playlist.saveSelectedImages([...nextSelected]);
+            }
+        } catch (err) {
+            console.error('[!] Eski albüm seçimleri aktarılamadı:', err.message);
+        }
+    }
+
+    if (albumsChanged) {
+        saveAlbums(cachedAlbums);
+    }
+}
+
+function syncStandaloneSelectionForAlbum(albumMediaFiles, selectedFiles) {
+    const mediaList = Array.isArray(albumMediaFiles) ? albumMediaFiles : [];
+    const mediaSet = new Set(mediaList);
+    const selectedSet = new Set((Array.isArray(selectedFiles) ? selectedFiles : []).filter(f => mediaSet.has(f)));
+    try {
+        const state = require('../state');
+        const playlist = require('./playlist');
+        const current = new Set(state.selectedImageFiles || []);
+        let changed = false;
+
+        for (const f of mediaList) {
+            if (selectedSet.has(f)) {
+                if (!current.has(f)) {
+                    current.add(f);
+                    changed = true;
+                }
+            } else if (current.has(f)) {
+                current.delete(f);
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            playlist.saveSelectedImages([...current]);
+        }
+        return changed;
+    } catch (err) {
+        console.error('[!] Albüm seçimi galeriye yansıtılamadı:', err.message);
+        return false;
+    }
 }
 
 function saveAlbums(albums) {
@@ -266,7 +365,7 @@ function checkAndRefreshDailyRotations() {
         let anyChanged = false;
 
         for (const album of cachedAlbums) {
-            if (album.isActive && album.schedule && album.schedule.mode === 'daily_rotation') {
+            if (album.schedule && album.schedule.mode === 'daily_rotation') {
                 const changed = computeDailyRotation(album, today);
                 if (changed) anyChanged = true;
             }
@@ -304,25 +403,64 @@ function getAlbums() {
 }
 
 function enrichAlbumStats(album) {
-    const totalMedia = Array.isArray(album.mediaFiles) ? album.mediaFiles.length : 0;
+    const mediaFiles = Array.isArray(album.mediaFiles) ? album.mediaFiles : [];
+    const mediaSet = new Set(mediaFiles);
+    const totalMedia = mediaFiles.length;
+    const isDailyRotation = Boolean(album.schedule && album.schedule.mode === 'daily_rotation');
     let activeMediaCount = 0;
-    if (album.isActive) {
-        if (album.schedule && album.schedule.mode === 'daily_rotation') {
-            activeMediaCount = Array.isArray(album.schedule.activeRotationFiles) ? album.schedule.activeRotationFiles.length : 0;
-        } else if (Array.isArray(album.selectedMediaFiles)) {
-            const mediaSet = new Set(Array.isArray(album.mediaFiles) ? album.mediaFiles : []);
-            activeMediaCount = album.selectedMediaFiles.filter(f => mediaSet.has(f)).length;
-        } else {
-            activeMediaCount = totalMedia;
+    let effectiveSelectedMediaFiles = [];
+
+    if (isDailyRotation) {
+        const activeRot = Array.isArray(album.schedule.activeRotationFiles)
+            ? album.schedule.activeRotationFiles.filter(f => mediaSet.has(f))
+            : [];
+        activeMediaCount = activeRot.length;
+        effectiveSelectedMediaFiles = [];
+    } else {
+        try {
+            const state = require('../state');
+            effectiveSelectedMediaFiles = mediaFiles.filter(f => state.selectedImageFiles && state.selectedImageFiles.has(f));
+        } catch (e) {
+            effectiveSelectedMediaFiles = [];
         }
+        activeMediaCount = effectiveSelectedMediaFiles.length;
     }
-    const coverImage = album.mediaFiles && album.mediaFiles.length > 0 ? album.mediaFiles[0] : null;
+
+    const coverImage = mediaFiles.length > 0 ? mediaFiles[0] : null;
+    const coverImages = mediaFiles.slice(0, 4);
     return {
         ...album,
+        isActive: isDailyRotation,
+        isDailyRotation,
+        selectedMediaFiles: effectiveSelectedMediaFiles,
         totalMedia,
         activeMediaCount,
-        coverImage
+        coverImage,
+        coverImages
     };
+}
+
+function getDailyRotationAlbums() {
+    if (!cachedAlbums) loadAlbums();
+    checkAndRefreshDailyRotations();
+    return cachedAlbums
+        .filter(album => album && album.schedule && album.schedule.mode === 'daily_rotation')
+        .map(album => {
+            const stats = enrichAlbumStats(album);
+            return {
+                id: stats.id,
+                name: stats.name,
+                coverImage: stats.coverImage,
+                coverImages: stats.coverImages,
+                totalMedia: stats.totalMedia,
+                activeMediaCount: stats.activeMediaCount,
+                dailyCount: (stats.schedule && stats.schedule.dailyCount) || 1,
+                rotationOrder: (stats.schedule && stats.schedule.rotationOrder) || 'sequential',
+                activeRotationFiles: (stats.schedule && Array.isArray(stats.schedule.activeRotationFiles))
+                    ? [...stats.schedule.activeRotationFiles]
+                    : []
+            };
+        });
 }
 
 function getAlbum(id) {
@@ -352,10 +490,10 @@ function createAlbum(data) {
 
     const mediaFiles = [...new Set(rawFiles.filter(f => typeof f === 'string' && availableFiles.has(f)))];
     assertMediaNotInOtherAlbums(mediaFiles, null);
-    const isActive = typeof data.isActive === 'boolean' ? data.isActive : true;
 
     const scheduleData = data.schedule || {};
     const mode = scheduleData.mode === 'daily_rotation' ? 'daily_rotation' : 'all';
+    const isActive = mode === 'daily_rotation';
     const dailyCount = Math.max(1, parseInt(scheduleData.dailyCount, 10) || 1);
     const rotationOrder = scheduleData.rotationOrder === 'random' ? 'random' : 'sequential';
 
@@ -367,11 +505,11 @@ function createAlbum(data) {
         name,
         description,
         mediaFiles,
-        ...(mode === 'daily_rotation'
-            ? { selectedMediaFiles: [] }
+        selectedMediaFiles: mode === 'daily_rotation'
+            ? []
             : (Array.isArray(data.selectedMediaFiles)
-                ? { selectedMediaFiles: [...new Set(data.selectedMediaFiles.filter(f => typeof f === 'string' && mediaFiles.includes(f)))] }
-                : {})),
+                ? [...new Set(data.selectedMediaFiles.filter(f => typeof f === 'string' && mediaFiles.includes(f)))]
+                : []),
         isActive,
         schedule: {
             mode,
@@ -387,9 +525,9 @@ function createAlbum(data) {
 
     if (newAlbum.schedule.mode === 'daily_rotation') {
         clearStandaloneSelectionForFiles(newAlbum.mediaFiles);
-        if (newAlbum.isActive) {
-            computeDailyRotation(newAlbum, getTodayDateString(), true);
-        }
+        computeDailyRotation(newAlbum, getTodayDateString(), true);
+    } else if (Array.isArray(data.selectedMediaFiles)) {
+        syncStandaloneSelectionForAlbum(newAlbum.mediaFiles, newAlbum.selectedMediaFiles);
     }
 
     cachedAlbums.push(newAlbum);
@@ -407,6 +545,9 @@ function updateAlbum(id, data) {
 
     const current = cachedAlbums[index];
     const wasDaily = Boolean(current.schedule && current.schedule.mode === 'daily_rotation');
+    const prevDailyCount = (current.schedule && current.schedule.dailyCount) || 1;
+    const prevRotationOrder = (current.schedule && current.schedule.rotationOrder) || 'sequential';
+    let mediaFilesChanged = false;
 
     if (data.name !== undefined) {
         const name = typeof data.name === 'string' ? data.name.trim() : '';
@@ -428,21 +569,16 @@ function updateAlbum(id, data) {
         const rawFiles = Array.isArray(data.mediaFiles) ? data.mediaFiles : [];
         const nextMediaFiles = [...new Set(rawFiles.filter(f => typeof f === 'string' && availableFiles.has(f)))];
         assertMediaNotInOtherAlbums(nextMediaFiles, id);
+        mediaFilesChanged = nextMediaFiles.length !== (current.mediaFiles || []).length
+            || nextMediaFiles.some((f, i) => f !== current.mediaFiles[i]);
         current.mediaFiles = nextMediaFiles;
+        const mediaSet = new Set(current.mediaFiles);
         if (Array.isArray(current.selectedMediaFiles)) {
-            const mediaSet = new Set(current.mediaFiles);
             current.selectedMediaFiles = current.selectedMediaFiles.filter(f => mediaSet.has(f));
         }
-    }
-
-    if (data.selectedMediaFiles !== undefined) {
-        const mediaSet = new Set(Array.isArray(current.mediaFiles) ? current.mediaFiles : []);
-        const rawSelected = Array.isArray(data.selectedMediaFiles) ? data.selectedMediaFiles : [];
-        current.selectedMediaFiles = [...new Set(rawSelected.filter(f => typeof f === 'string' && mediaSet.has(f)))];
-    }
-
-    if (data.isActive !== undefined) {
-        current.isActive = Boolean(data.isActive);
+        if (current.schedule && Array.isArray(current.schedule.activeRotationFiles)) {
+            current.schedule.activeRotationFiles = current.schedule.activeRotationFiles.filter(f => mediaSet.has(f));
+        }
     }
 
     if (data.schedule !== undefined && typeof data.schedule === 'object' && data.schedule !== null) {
@@ -461,16 +597,25 @@ function updateAlbum(id, data) {
     current.updatedAt = new Date().toISOString();
 
     const isDailyNow = Boolean(current.schedule && current.schedule.mode === 'daily_rotation');
+    current.isActive = isDailyNow;
+
     if (isDailyNow) {
-        // Günlük rotasyon modunda manuel albüm ve galeri seçimleri sıfırlanır; yalnızca rotasyon görselleri geçerlidir
+        // Günlük rotasyon açıldığında manuel seçimler temizlenir; rotasyon kaldığı yerden devam eder
         current.selectedMediaFiles = [];
-        if (!wasDaily || data.schedule !== undefined || data.mediaFiles !== undefined) {
-            clearStandaloneSelectionForFiles(current.mediaFiles);
-        }
-        if (current.isActive) {
-            const shouldForce = !wasDaily || data.schedule !== undefined || data.mediaFiles !== undefined;
-            computeDailyRotation(current, getTodayDateString(), shouldForce);
-        }
+        clearStandaloneSelectionForFiles(current.mediaFiles);
+        const settingsChanged = prevDailyCount !== current.schedule.dailyCount
+            || prevRotationOrder !== current.schedule.rotationOrder;
+        const desiredCount = Math.min(current.schedule.dailyCount, current.mediaFiles.length);
+        const activeCount = Array.isArray(current.schedule.activeRotationFiles)
+            ? current.schedule.activeRotationFiles.length
+            : 0;
+        const shouldForce = settingsChanged || (mediaFilesChanged && desiredCount > 0 && activeCount < desiredCount);
+        computeDailyRotation(current, getTodayDateString(), shouldForce);
+    } else if (data.selectedMediaFiles !== undefined) {
+        const mediaSet = new Set(Array.isArray(current.mediaFiles) ? current.mediaFiles : []);
+        const rawSelected = Array.isArray(data.selectedMediaFiles) ? data.selectedMediaFiles : [];
+        current.selectedMediaFiles = [...new Set(rawSelected.filter(f => typeof f === 'string' && mediaSet.has(f)))];
+        syncStandaloneSelectionForAlbum(current.mediaFiles, current.selectedMediaFiles);
     }
 
     saveAlbums(cachedAlbums);
@@ -493,23 +638,32 @@ function deleteAlbum(id) {
     return true;
 }
 
-function toggleAlbumActive(id) {
+function toggleAlbumDailyRotation(id) {
     if (!cachedAlbums) loadAlbums();
     const album = cachedAlbums.find(a => a.id === id);
     if (!album) return null;
 
-    album.isActive = !album.isActive;
+    const currentlyDaily = Boolean(album.schedule && album.schedule.mode === 'daily_rotation');
+    const nextDaily = !currentlyDaily;
+    album.schedule.mode = nextDaily ? 'daily_rotation' : 'all';
+    album.isActive = nextDaily;
     album.updatedAt = new Date().toISOString();
 
-    if (album.isActive && album.schedule.mode === 'daily_rotation') {
+    if (nextDaily) {
+        album.selectedMediaFiles = [];
+        clearStandaloneSelectionForFiles(album.mediaFiles);
         computeDailyRotation(album, getTodayDateString(), false);
     }
 
     saveAlbums(cachedAlbums);
-    activity.logActivity('album', `Albüm yayını ${album.isActive ? 'açıldı' : 'kapatıldı'}`, `"${album.name}"`);
+    activity.logActivity('album', `Günlük rotasyon ${nextDaily ? 'açıldı' : 'kapatıldı'}`, `"${album.name}"`);
     notifyPlaylistChanged();
 
     return enrichAlbumStats(album);
+}
+
+function toggleAlbumActive(id) {
+    return toggleAlbumDailyRotation(id);
 }
 
 function addMediaToAlbum(id, newFiles) {
@@ -540,8 +694,10 @@ function addMediaToAlbum(id, newFiles) {
         album.updatedAt = new Date().toISOString();
         if (album.schedule && album.schedule.mode === 'daily_rotation') {
             album.selectedMediaFiles = [];
-            clearStandaloneSelectionForFiles(fileList);
-            if (album.isActive) {
+            clearStandaloneSelectionForFiles(validCandidates);
+            const desiredCount = Math.min(album.schedule.dailyCount || 1, album.mediaFiles.length);
+            const curActiveCount = Array.isArray(album.schedule.activeRotationFiles) ? album.schedule.activeRotationFiles.length : 0;
+            if (curActiveCount < desiredCount) {
                 computeDailyRotation(album, getTodayDateString(), true);
             }
         }
@@ -561,8 +717,11 @@ function removeMediaFromAlbum(id, fileName) {
     const before = album.mediaFiles.length;
     album.mediaFiles = (album.mediaFiles || []).filter(f => f !== fileName);
 
+    let wasInRotation = false;
     if (album.schedule && Array.isArray(album.schedule.activeRotationFiles)) {
+        const beforeRot = album.schedule.activeRotationFiles.length;
         album.schedule.activeRotationFiles = album.schedule.activeRotationFiles.filter(f => f !== fileName);
+        wasInRotation = album.schedule.activeRotationFiles.length !== beforeRot;
     }
     if (Array.isArray(album.selectedMediaFiles)) {
         album.selectedMediaFiles = album.selectedMediaFiles.filter(f => f !== fileName);
@@ -570,7 +729,7 @@ function removeMediaFromAlbum(id, fileName) {
 
     if (album.mediaFiles.length !== before) {
         album.updatedAt = new Date().toISOString();
-        if (album.isActive && album.schedule.mode === 'daily_rotation') {
+        if (album.schedule && album.schedule.mode === 'daily_rotation' && wasInRotation) {
             computeDailyRotation(album, getTodayDateString(), true);
         }
         saveAlbums(cachedAlbums);
@@ -601,7 +760,7 @@ function removeManyMediaFromAllAlbums(fileNames) {
             if (Array.isArray(album.selectedMediaFiles)) {
                 album.selectedMediaFiles = album.selectedMediaFiles.filter(f => !removeSet.has(f));
             }
-            if (album.isActive && album.schedule && album.schedule.mode === 'daily_rotation' && rotationAffected) {
+            if (album.schedule && album.schedule.mode === 'daily_rotation' && rotationAffected) {
                 computeDailyRotation(album, today, true);
             }
             album.updatedAt = new Date().toISOString();
@@ -634,17 +793,12 @@ function getActiveAlbumMediaFiles() {
     const activeSet = new Set();
 
     for (const album of cachedAlbums) {
-        if (!album.isActive) continue;
+        if (!album.schedule || album.schedule.mode !== 'daily_rotation') continue;
 
-        let filesToInclude = [];
-        if (album.schedule && album.schedule.mode === 'daily_rotation') {
-            filesToInclude = Array.isArray(album.schedule.activeRotationFiles) ? album.schedule.activeRotationFiles : [];
-        } else if (Array.isArray(album.selectedMediaFiles)) {
-            const mediaSet = new Set(Array.isArray(album.mediaFiles) ? album.mediaFiles : []);
-            filesToInclude = album.selectedMediaFiles.filter(f => mediaSet.has(f));
-        } else {
-            filesToInclude = Array.isArray(album.mediaFiles) ? album.mediaFiles : [];
-        }
+        const mediaSet = new Set(Array.isArray(album.mediaFiles) ? album.mediaFiles : []);
+        const filesToInclude = Array.isArray(album.schedule.activeRotationFiles)
+            ? album.schedule.activeRotationFiles.filter(f => mediaSet.has(f))
+            : [];
 
         for (const file of filesToInclude) {
             if (typeof file === 'string' && availableFiles.has(file) && !activeSet.has(file)) {
@@ -657,45 +811,10 @@ function getActiveAlbumMediaFiles() {
     return activeList;
 }
 
-function deselectMediaFromActiveAlbums(fileNames) {
-    if (!cachedAlbums) loadAlbums();
-    const removeSet = new Set(Array.isArray(fileNames) ? fileNames : []);
-    if (removeSet.size === 0) return false;
-
-    let changed = false;
-    for (const album of cachedAlbums) {
-        if (!album.isActive) continue;
-
-        if (album.schedule && album.schedule.mode === 'daily_rotation') {
-            // Günlük rotasyon modundaki albüm medyaları manuel olarak değiştirilemez
-            continue;
-        } else if (Array.isArray(album.selectedMediaFiles)) {
-            const remaining = album.selectedMediaFiles.filter(f => !removeSet.has(f));
-            if (remaining.length !== album.selectedMediaFiles.length) {
-                album.selectedMediaFiles = remaining;
-                if (remaining.length === 0) {
-                    album.isActive = false;
-                }
-                album.updatedAt = new Date().toISOString();
-                changed = true;
-            }
-        } else {
-            const mediaList = Array.isArray(album.mediaFiles) ? album.mediaFiles : [];
-            if (mediaList.some(f => removeSet.has(f))) {
-                album.selectedMediaFiles = mediaList.filter(f => !removeSet.has(f));
-                if (album.selectedMediaFiles.length === 0) {
-                    album.isActive = false;
-                }
-                album.updatedAt = new Date().toISOString();
-                changed = true;
-            }
-        }
-    }
-
-    if (changed) {
-        saveAlbums(cachedAlbums);
-    }
-    return changed;
+function deselectMediaFromActiveAlbums() {
+    // Manuel albüm seçimleri artık doğrudan state.selectedImageFiles üzerinden yönetilir;
+    // günlük rotasyon albümleri manuel galeri seçiminden etkilenmez.
+    return false;
 }
 
 module.exports = {
@@ -708,6 +827,7 @@ module.exports = {
     getActiveAlbumMediaFiles,
     getAlbum,
     getAlbums,
+    getDailyRotationAlbums,
     getDailyRotationLockedFiles,
     getMediaAlbumMap,
     getTodayDateString,
@@ -718,5 +838,6 @@ module.exports = {
     saveAlbums,
     startAlbumScheduler,
     toggleAlbumActive,
+    toggleAlbumDailyRotation,
     updateAlbum,
 };

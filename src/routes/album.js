@@ -65,16 +65,21 @@ router.delete('/api/albums/:id', auth.requireAuth, (req, res) => {
     }
 });
 
-// 6. Albüm Yayın Durumu Değiştir (Aktif/Pasif)
+// 6. Albüm Günlük Rotasyon Durumu Değiştir (Açık/Kapalı)
 router.post('/api/albums/:id/toggle', auth.requireAuth, (req, res) => {
     try {
-        const updated = albumService.toggleAlbumActive(req.params.id);
+        const updated = albumService.toggleAlbumDailyRotation(req.params.id);
         if (!updated) {
             return res.status(404).json({ success: false, error: 'Albüm bulunamadı.' });
         }
-        res.json({ success: true, album: updated, isActive: updated.isActive });
+        res.json({
+            success: true,
+            album: updated,
+            isActive: updated.isActive,
+            isDailyRotation: updated.isDailyRotation
+        });
     } catch (err) {
-        res.status(500).json({ success: false, error: 'Albüm durumu değiştirilemedi.' });
+        res.status(500).json({ success: false, error: 'Albüm günlük rotasyon durumu değiştirilemedi.' });
     }
 });
 

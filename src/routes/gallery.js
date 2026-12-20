@@ -43,12 +43,14 @@ router.get('/api/gallery', auth.requireAuth, (req, res) => {
                 mediaAlbumMap[fileName] = info;
             }
         }
+        const dailyRotationAlbums = album.getDailyRotationAlbums();
         res.json({
             images,
             selectedImages: images.filter(fileName => state.selectedImageFiles.has(fileName)),
             albumActiveImages,
             dailyRotationLockedFiles,
             mediaAlbumMap,
+            dailyRotationAlbums,
             metadata: state.mediaMetadata
         });
     });
@@ -69,7 +71,8 @@ router.get('/api/dashboard-stats', auth.requireAuth, (req, res) => {
             imageCount: images.length,
             selectedImageCount: selectedImages.length,
             slideInterval: settings.getSlideIntervalSec(),
-                        imageFit: settings.getImageFitMode(),
+            idleTimeout: settings.getIdleTimeoutSec(),
+            imageFit: settings.getImageFitMode(),
             showInfoBar: settings.getShowInfoBar(),
             transitionEffect: settings.getTransitionEffect(),
             slideshowOrder: settings.getSlideshowOrder(),
@@ -148,7 +151,8 @@ router.put('/api/gallery/selection', auth.requireAuth, (req, res) => {
                 mediaAlbumMap[fileName] = info;
             }
         }
-        res.json({ success: true, selectedImages: selection, albumActiveImages, dailyRotationLockedFiles, mediaAlbumMap });
+        const dailyRotationAlbums = album.getDailyRotationAlbums();
+        res.json({ success: true, selectedImages: selection, albumActiveImages, dailyRotationLockedFiles, mediaAlbumMap, dailyRotationAlbums });
     });
 });
 
