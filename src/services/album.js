@@ -427,6 +427,7 @@ function enrichAlbumStats(album) {
     }
 
     const coverImage = mediaFiles.length > 0 ? mediaFiles[0] : null;
+    const coverImages = mediaFiles.slice(0, 4);
     return {
         ...album,
         isActive: isDailyRotation,
@@ -434,7 +435,8 @@ function enrichAlbumStats(album) {
         selectedMediaFiles: effectiveSelectedMediaFiles,
         totalMedia,
         activeMediaCount,
-        coverImage
+        coverImage,
+        coverImages
     };
 }
 
@@ -449,6 +451,7 @@ function getDailyRotationAlbums() {
                 id: stats.id,
                 name: stats.name,
                 coverImage: stats.coverImage,
+                coverImages: stats.coverImages,
                 totalMedia: stats.totalMedia,
                 activeMediaCount: stats.activeMediaCount,
                 dailyCount: (stats.schedule && stats.schedule.dailyCount) || 1,
