@@ -2280,9 +2280,12 @@
         .gallery-rotation-cover-wrap {
             position: relative;
             width: 100%;
-            aspect-ratio: 16 / 9;
+            aspect-ratio: 4 / 3;
             background: #e2e8f0;
             overflow: hidden;
+        }
+        .gallery-rotation-cover-wrap .album-cover-tile {
+            aspect-ratio: auto;
         }
         .gallery-rotation-cover-wrap img {
             width: 100%;
@@ -2330,12 +2333,13 @@
             height: 12px;
         }
         .gallery-rotation-card-body {
-            padding: 10px 12px;
+            padding: var(--space-3);
             display: flex;
             flex-direction: column;
-            justify-content: center;
+            justify-content: space-between;
             flex: 1;
-            gap: 3px;
+            gap: var(--space-2);
+            min-width: 0;
         }
         .gallery-rotation-card-title-row {
             display: flex;
@@ -2350,15 +2354,18 @@
             flex-shrink: 0;
         }
         .gallery-rotation-card-title {
-            font-size: 13.5px;
-            font-weight: 700;
+            font-size: 12px;
+            font-weight: 600;
             color: #0f172a;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
         .gallery-rotation-card-sub {
-            font-size: 11.5px;
+            display: inline-flex;
+            align-items: center;
+            height: 36px;
+            font-size: 12px;
             font-weight: 600;
             color: #0e7490;
         }
