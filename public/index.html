@@ -2949,6 +2949,12 @@
             margin-top: 2px;
             border-top: 1px solid #e2e8f0;
         }
+        .album-popover-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            width: 100%;
+        }
         .album-popover-footer .btn,
         .album-popover-footer .album-save-feedback {
             width: 100%;
@@ -4011,10 +4017,15 @@
                                     </div>
 
                                     <div id="albumSettingsPopoverFooter" class="album-popover-footer" style="display: none;">
-                                        <button id="btnSaveAlbumInline" class="btn btn-primary" type="button" onclick="saveAlbumInline()" style="display: none;">
-                                            <svg class="icon"><use href="#icon-check"></use></svg>
-                                            <span>Değişiklikleri Kaydet</span>
-                                        </button>
+                                        <div id="albumPopoverActionRow" class="album-popover-actions" style="display: none;">
+                                            <button id="btnCancelAlbumInline" class="btn btn-secondary" type="button" onclick="cancelAlbumRotationSettings()">
+                                                <span>Vazgeç</span>
+                                            </button>
+                                            <button id="btnSaveAlbumInline" class="btn btn-primary" type="button" onclick="saveAlbumInline()">
+                                                <svg class="icon"><use href="#icon-check"></use></svg>
+                                                <span>Kaydet</span>
+                                            </button>
+                                        </div>
                                         <span id="albumInlineSaveFeedback" class="album-save-feedback" role="status" aria-live="polite" style="display: none;">
                                             <svg class="icon"><use href="#icon-check"></use></svg>
                                             <span id="albumInlineSaveFeedbackText">Değişiklikler kaydedildi</span>
@@ -7132,11 +7143,11 @@
         function syncAlbumSettingsPopoverFooter() {
             const footer = document.getElementById('albumSettingsPopoverFooter');
             if (!footer) return;
-            const saveBtn = document.getElementById('btnSaveAlbumInline');
+            const actionRow = document.getElementById('albumPopoverActionRow');
             const feedbackEl = document.getElementById('albumInlineSaveFeedback');
-            const showSave = Boolean(saveBtn && saveBtn.style.display !== 'none');
+            const showActions = Boolean(actionRow && actionRow.style.display !== 'none');
             const showFeedback = Boolean(feedbackEl && feedbackEl.style.display !== 'none');
-            footer.style.display = (showSave || showFeedback) ? 'flex' : 'none';
+            footer.style.display = (showActions || showFeedback) ? 'flex' : 'none';
         }
 
         function showAlbumSaveFeedback(message = 'Değişiklikler kaydedildi', autoClosePopover = true) {
@@ -7395,15 +7406,45 @@
         }
 
         function setAlbumSaveButtonsVisibility(show) {
+            const actionRow = document.getElementById('albumPopoverActionRow');
             const btnTop = document.getElementById('btnSaveAlbumInline');
-            if (btnTop) {
-                btnTop.style.display = show ? 'inline-flex' : 'none';
-                if (show) {
-                    btnTop.classList.add('btn-save-animated');
-                    hideAlbumSaveFeedback();
-                }
+            if (actionRow) {
+                actionRow.style.display = show ? 'grid' : 'none';
+            }
+            if (btnTop && show) {
+                btnTop.classList.add('btn-save-animated');
+                hideAlbumSaveFeedback();
             }
             syncAlbumSettingsPopoverFooter();
+        }
+
+        function cancelAlbumRotationSettings() {
+            if (albumInitialSnapshot) {
+                try {
+                    const snap = JSON.parse(albumInitialSnapshot);
+                    const toggle = document.getElementById('albumInlineDailyRotationToggle');
+                    if (toggle) toggle.checked = Boolean(snap.isDaily);
+
+                    const dailyCount = parseInt(snap.dailyCount, 10) || 1;
+                    const countInput = document.getElementById('albumInlineDailyCount');
+                    const countDisplay = document.getElementById('albumInlineDailyCountDisplay');
+                    if (countInput) countInput.value = dailyCount;
+                    if (countDisplay) countDisplay.innerText = `${dailyCount} Medya`;
+
+                    const order = snap.rotationOrder === 'random' ? 'random' : 'sequential';
+                    const orderInput = document.querySelector(`input[name="albumInlineRotationOrder"][value="${order}"]`);
+                    if (orderInput) orderInput.checked = true;
+
+                    if (!snap.isDaily) {
+                        currentAlbumWorkingSelection = new Set(currentAlbumSavedSelection);
+                    }
+                } catch (e) {}
+            }
+            const errorEl = document.getElementById('albumInlineError');
+            if (errorEl) errorEl.style.display = 'none';
+            toggleAlbumInlineRotationSwitch();
+            setAlbumSaveButtonsVisibility(false);
+            closeAlbumSettingsPopover();
         }
 
         async function persistAlbumMediaFilesIfExisting() {
