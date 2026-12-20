@@ -687,6 +687,8 @@
             .gallery-toolbar > button { width: 100%; white-space: normal; }
             #saveGallerySelectionButton, #saveAlbumSelectionButton, #deleteAlbumSelectedMediaButton { grid-column: 1 / -1; }
             .gallery-status { grid-column: 1 / -1; min-width: 0; }
+            .gallery-filter-segment { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
+            .gallery-filter-btn { flex: 1; padding: 7px 8px; }
             #imageGrid.grid, #albumCurrentMediaGrid.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             #imageGrid .gallery-card, #albumCurrentMediaGrid .gallery-card { display: block; aspect-ratio: 16 / 9; }
             #imageGrid .gallery-card img, #albumCurrentMediaGrid .gallery-card img { width: 100%; height: 100%; aspect-ratio: auto; }
@@ -740,6 +742,7 @@
         @media (max-width: 450px) {
             #imageGrid.grid { grid-template-columns: minmax(0, 1fr); }
             #streamGrid.grid { grid-template-columns: minmax(0, 1fr); }
+            .gallery-filter-btn { font-size: 12px; padding: 6px 6px; gap: 4px; }
         }
         @media (max-width: 360px) {
             .dashboard-metrics { grid-template-columns: minmax(0, 1fr); }
@@ -2196,6 +2199,65 @@
             color: #ffffff;
         }
 
+        /* Tüm Medya Albüm Filtresi (Segmentli Kontrol) */
+        .gallery-filter-segment {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 3px;
+            border-radius: 10px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            flex-shrink: 0;
+        }
+        .gallery-filter-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 6px 11px;
+            border: 1px solid transparent;
+            border-radius: 7px;
+            background: transparent;
+            color: #475569;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .gallery-filter-btn:hover {
+            color: #0f172a;
+            background: rgba(255, 255, 255, 0.7);
+        }
+        .gallery-filter-btn.active {
+            background: #ffffff;
+            color: #0f172a;
+            border-color: #cbd5e1;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+        .gallery-filter-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.07);
+            color: #64748b;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .gallery-filter-btn.active .gallery-filter-count {
+            background: rgba(8, 145, 178, 0.12);
+            color: #0e7490;
+        }
+        #imageGrid .gallery-card.is-filtered-out {
+            display: none !important;
+        }
+
         /* Albümler Araç Çubuğu ve Kart Izgarası */
         .albums-toolbar {
             display: flex;
@@ -3066,6 +3128,12 @@
         html[data-theme="dark"] .gallery-tab-item { background: #0b1a20; border-color: #16323e; color: #94a3b8; }
         html[data-theme="dark"] .gallery-tab-item:hover { background: #16323e; color: #f1f5f9; }
         html[data-theme="dark"] .gallery-tab-item.active { background: #0891b2; color: #ffffff; border-color: #0891b2; }
+        html[data-theme="dark"] .gallery-filter-segment { background: #071318; border-color: #16323e; }
+        html[data-theme="dark"] .gallery-filter-btn { color: #94a3b8; }
+        html[data-theme="dark"] .gallery-filter-btn:hover { background: #0f222d; color: #f1f5f9; }
+        html[data-theme="dark"] .gallery-filter-btn.active { background: #0891b2; color: #ffffff; border-color: #0891b2; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+        html[data-theme="dark"] .gallery-filter-count { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+        html[data-theme="dark"] .gallery-filter-btn.active .gallery-filter-count { background: rgba(255, 255, 255, 0.22); color: #ffffff; }
         html[data-theme="dark"] .albums-toolbar { background: #0b1a20; border-color: #16323e; }
         html[data-theme="dark"] .albums-info-text { color: #94a3b8; }
         html[data-theme="dark"] .album-card { background: #0b1a20; border-color: #16323e; }
@@ -3625,7 +3693,7 @@
                 <span id="uploadStatus" class="upload-status" role="status" aria-live="polite"></span>
             </div>
             <div class="gallery-toolbar">
-                <button class="btn btn-secondary" type="button" onclick="setAllGalleryImages(true)">Tümünü Seç</button>
+                <button id="selectAllGalleryButton" class="btn btn-secondary" type="button" onclick="setAllGalleryImages(true)">Tümünü Seç</button>
                 <button id="clearGallerySelectionButton" class="btn-back" type="button" onclick="setAllGalleryImages(false)" hidden>Seçimi Temizle</button>
                 <button id="saveGallerySelectionButton" class="btn" type="button" onclick="saveGallerySelection()" hidden>
                     <svg class="icon"><use href="#icon-check"></use></svg>
@@ -3636,6 +3704,20 @@
                     <span id="deleteGallerySelectedMediaText">Seçilenleri Sil</span>
                 </button>
                 <span id="galleryStatus" class="gallery-status" role="status" aria-live="polite"></span>
+                <div id="galleryAlbumFilter" class="gallery-filter-segment" role="group" aria-label="Albüm filtresi">
+                    <button id="galleryFilterBtnAll" class="gallery-filter-btn active" type="button" data-filter="all" aria-pressed="true" onclick="setGalleryAlbumFilter('all')">
+                        <span>Tümü</span>
+                        <span id="galleryFilterCountAll" class="gallery-filter-count">0</span>
+                    </button>
+                    <button id="galleryFilterBtnUnassigned" class="gallery-filter-btn" type="button" data-filter="unassigned" aria-pressed="false" onclick="setGalleryAlbumFilter('unassigned')">
+                        <span>Albümsüz</span>
+                        <span id="galleryFilterCountUnassigned" class="gallery-filter-count">0</span>
+                    </button>
+                    <button id="galleryFilterBtnInAlbums" class="gallery-filter-btn" type="button" data-filter="in_albums" aria-pressed="false" onclick="setGalleryAlbumFilter('in_albums')">
+                        <span>Albümlerde</span>
+                        <span id="galleryFilterCountInAlbums" class="gallery-filter-count">0</span>
+                    </button>
+                </div>
             </div>
             <div class="grid" id="imageGrid"></div>
         </div>
@@ -4451,6 +4533,7 @@
         let currentGalleryDeleteSelection = new Set();
         let dailyRotationLockedFiles = {};
         let mediaAlbumMap = {};
+        let currentGalleryAlbumFilter = 'all';
 
         function getEffectiveGallerySelection() {
             return new Set([...savedSelection, ...activeAlbumImages]);
@@ -6038,6 +6121,9 @@
                 `;
                 const clearGalleryBtn = document.getElementById('clearGallerySelectionButton');
                 if (clearGalleryBtn) clearGalleryBtn.hidden = true;
+                const selectAllBtn = document.getElementById('selectAllGalleryButton');
+                if (selectAllBtn) selectAllBtn.disabled = true;
+                updateGalleryFilterCounts();
                 updateGalleryDeleteSelectionUI();
                 return;
             }
@@ -6155,7 +6241,110 @@
                 setGalleryImageVisibility(card, isVisible);
                 grid.appendChild(card);
             });
+            applyGalleryAlbumFilter();
             updateGalleryDeleteSelectionUI();
+        }
+
+        function matchesGalleryAlbumFilter(fileName, filter = currentGalleryAlbumFilter) {
+            const hasOwnerAlbum = Boolean(getMediaOwnerAlbum(fileName));
+            if (filter === 'unassigned') return !hasOwnerAlbum;
+            if (filter === 'in_albums') return hasOwnerAlbum;
+            return true;
+        }
+
+        function getVisibleGalleryCards() {
+            return [...document.querySelectorAll('#imageGrid .gallery-card:not(.is-filtered-out)')];
+        }
+
+        function getVisibleSelectedGalleryImages() {
+            return getVisibleGalleryCards()
+                .filter(card => card.classList.contains('is-selected'))
+                .map(card => card.dataset.filename)
+                .filter(fileName => Boolean(fileName));
+        }
+
+        function updateGalleryFilterCounts() {
+            const total = galleryImages.length;
+            let inAlbums = 0;
+            for (const fileName of galleryImages) {
+                if (getMediaOwnerAlbum(fileName)) {
+                    inAlbums += 1;
+                }
+            }
+            const unassigned = total - inAlbums;
+
+            const countAllEl = document.getElementById('galleryFilterCountAll');
+            const countUnassignedEl = document.getElementById('galleryFilterCountUnassigned');
+            const countInAlbumsEl = document.getElementById('galleryFilterCountInAlbums');
+            if (countAllEl) countAllEl.textContent = String(total);
+            if (countUnassignedEl) countUnassignedEl.textContent = String(unassigned);
+            if (countInAlbumsEl) countInAlbumsEl.textContent = String(inAlbums);
+
+            document.querySelectorAll('#galleryAlbumFilter .gallery-filter-btn').forEach(btn => {
+                const isActive = btn.dataset.filter === currentGalleryAlbumFilter;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-pressed', String(isActive));
+            });
+        }
+
+        function renderGalleryFilterEmptyState(visibleCount) {
+            const grid = document.getElementById('imageGrid');
+            if (!grid) return;
+            const existingEmpty = document.getElementById('galleryFilterEmptyState');
+            if (existingEmpty) {
+                existingEmpty.remove();
+            }
+            if (galleryImages.length === 0 || visibleCount > 0 || currentGalleryAlbumFilter === 'all') {
+                return;
+            }
+
+            const isUnassigned = currentGalleryAlbumFilter === 'unassigned';
+            const emptyTitle = isUnassigned
+                ? 'Albüm dışında medya bulunamadı'
+                : 'Albümlere dahil medya bulunamadı';
+            const emptyDesc = isUnassigned
+                ? 'Galerinizdeki tüm medyalar şu anda albümlere dahil edilmiştir.'
+                : 'Henüz herhangi bir albüme eklenmiş medya bulunmuyor.';
+
+            const emptyEl = document.createElement('div');
+            emptyEl.id = 'galleryFilterEmptyState';
+            emptyEl.className = 'empty-msg empty-state';
+            emptyEl.innerHTML = `
+                <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="#icon-folder"></use></svg></span>
+                <h3>${emptyTitle}</h3>
+                <p>${emptyDesc}</p>
+                <button class="btn btn-secondary" type="button" onclick="setGalleryAlbumFilter('all')">
+                    Tümünü Göster
+                </button>
+            `;
+            grid.appendChild(emptyEl);
+        }
+
+        function applyGalleryAlbumFilter() {
+            updateGalleryFilterCounts();
+            let visibleCount = 0;
+            document.querySelectorAll('#imageGrid .gallery-card').forEach(card => {
+                const fn = card.dataset.filename;
+                const isVisibleInFilter = matchesGalleryAlbumFilter(fn, currentGalleryAlbumFilter);
+                card.classList.toggle('is-filtered-out', !isVisibleInFilter);
+                if (isVisibleInFilter) {
+                    visibleCount += 1;
+                }
+            });
+            renderGalleryFilterEmptyState(visibleCount);
+            const selectAllBtn = document.getElementById('selectAllGalleryButton');
+            if (selectAllBtn) {
+                selectAllBtn.disabled = visibleCount === 0;
+            }
+            updateGallerySelectionStatus();
+        }
+
+        function setGalleryAlbumFilter(filter) {
+            if (filter !== 'all' && filter !== 'unassigned' && filter !== 'in_albums') {
+                return;
+            }
+            currentGalleryAlbumFilter = filter;
+            applyGalleryAlbumFilter();
         }
 
         function updateGalleryDeleteSelectionUI() {
@@ -6176,7 +6365,7 @@
             }
             const clearGalleryBtn = document.getElementById('clearGallerySelectionButton');
             if (clearGalleryBtn) {
-                clearGalleryBtn.hidden = getSelectedGalleryImages().length === 0 && count === 0;
+                clearGalleryBtn.hidden = getVisibleSelectedGalleryImages().length === 0 && count === 0;
             }
         }
 
@@ -6342,21 +6531,32 @@
                 .filter(fileName => Boolean(fileName));
         }
 
-        function updateGallerySelectionStatus() {
+        function updateGallerySelectionStatus(statusSuffix = '') {
             const selectedImages = getSelectedGalleryImages();
             const selectedSet = new Set(selectedImages);
+            const visibleCards = getVisibleGalleryCards();
+            const visibleSelectedImages = getVisibleSelectedGalleryImages();
             const effectiveSaved = getEffectiveGallerySelection();
             galleryDirty = selectedSet.size !== effectiveSaved.size
                 || [...selectedSet].some(fileName => !effectiveSaved.has(fileName));
             const status = document.getElementById('galleryStatus');
-            status.innerText = `${selectedImages.length} / ${galleryImages.length} görsel seçili`
-                + (galleryDirty ? ' · Kaydedilmemiş değişiklikler' : '');
+            const baseText = currentGalleryAlbumFilter === 'all'
+                ? `${selectedImages.length} / ${galleryImages.length} görsel seçili`
+                : `${visibleSelectedImages.length} / ${visibleCards.length} seçili · Toplam ${selectedImages.length}/${galleryImages.length}`;
+            const suffixText = statusSuffix
+                ? ` · ${statusSuffix}`
+                : (galleryDirty ? ' · Kaydedilmemiş değişiklikler' : '');
+            status.innerText = baseText + suffixText;
             const saveButton = document.getElementById('saveGallerySelectionButton');
             saveButton.hidden = !galleryDirty;
             saveButton.disabled = !galleryDirty;
             const clearButton = document.getElementById('clearGallerySelectionButton');
             if (clearButton) {
-                clearButton.hidden = selectedImages.length === 0 && currentGalleryDeleteSelection.size === 0;
+                clearButton.hidden = visibleSelectedImages.length === 0 && currentGalleryDeleteSelection.size === 0;
+            }
+            const selectAllBtn = document.getElementById('selectAllGalleryButton');
+            if (selectAllBtn) {
+                selectAllBtn.disabled = visibleCards.length === 0;
             }
         }
 
@@ -6366,7 +6566,7 @@
                 return;
             }
             const lockedAlbumNames = new Set();
-            document.querySelectorAll('#imageGrid .gallery-card').forEach(card => {
+            getVisibleGalleryCards().forEach(card => {
                 const fn = card.dataset.filename;
                 const lockInfo = getDailyRotationLockForFile(fn);
                 if (lockInfo) {
@@ -6424,7 +6624,7 @@
                 const effective = getEffectiveGallerySelection();
                 galleryDirty = false;
                 renderGallery(effective);
-                status.innerText = `${effective.size} / ${galleryImages.length} görsel seçili · Seçim kaydedildi`;
+                updateGallerySelectionStatus('Seçim kaydedildi');
                 const saveButton = document.getElementById('saveGallerySelectionButton');
                 saveButton.hidden = true;
                 saveButton.disabled = true;
@@ -6542,6 +6742,7 @@
                 if (data && data.success && Array.isArray(data.albums)) {
                     allAlbums = data.albums;
                     syncDailyRotationLockedMapFromAlbums();
+                    applyGalleryAlbumFilter();
                     const badge = document.getElementById('tabBadgeAlbums');
                     if (badge) badge.innerText = allAlbums.length;
                     renderAlbumsGrid();
