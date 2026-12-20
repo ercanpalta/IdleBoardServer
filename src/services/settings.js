@@ -245,6 +245,7 @@ function setShowWatermark(visible) {
 }
 
 Object.assign(module.exports, {
+    getIdleTimeoutSec: getKioskIdleTimeoutSec,
     getImageFitMode,
     getKioskIdleTimeoutSec,
     getServerPort,
