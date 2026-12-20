@@ -237,6 +237,91 @@ async function downloadFile(url, destPath) {
     fs.writeFileSync(destPath, Buffer.from(arrayBuffer));
 }
 
+function buildWindowsServerUpdateScript({
+    currentPid,
+    sourceDir,
+    serverDir,
+    backupDir,
+    tempDir,
+    nodeExePath,
+    targetVersion
+}) {
+    const resolvedNode = nodeExePath || path.join(serverDir, 'node.exe');
+    const logsDir = path.join(serverDir, 'logs');
+    const logFile = path.join(logsDir, 'update.log');
+    const serverEntry = path.join(serverDir, 'server.js');
+
+    return `@echo off
+setlocal
+chcp 65001 >nul
+set "LOG_DIR=${logsDir}"
+set "LOG_FILE=${logFile}"
+set "NODE_EXE=${resolvedNode}"
+if not exist "%LOG_DIR%" mkdir "%LOG_DIR%" >nul 2>&1
+
+echo ========================================================>> "%LOG_FILE%"
+echo [%date% %time%] IdleBoard Server v${targetVersion} guncellemesi basladi (eski PID: ${currentPid})>> "%LOG_FILE%"
+
+set /a waited=0
+:waitloop
+tasklist /fi "PID eq ${currentPid}" /nh 2>nul | findstr /c:"${currentPid}" >nul
+if errorlevel 1 goto closed
+set /a waited+=1
+if %waited% geq 60 goto timeout_exit
+timeout /t 1 /nobreak >nul
+goto waitloop
+
+:timeout_exit
+echo [%date% %time%] HATA: Eski sunucu sureci 60 saniyede kapanmadi, guncelleme iptal edildi.>> "%LOG_FILE%"
+rd /s /q "${tempDir}" >nul 2>&1
+exit /b 1
+
+:closed
+timeout /t 1 /nobreak >nul
+echo [%date% %time%] Dosyalar kopyalaniyor (data, images, thumbnails, logs ve node_modules korunuyor)...>> "%LOG_FILE%"
+robocopy "${sourceDir}" "${serverDir}" /E /R:3 /W:2 /XD data images thumbnails logs node_modules .git /XF .env node.exe IdleBoardServerTask.xml /NFL /NDL /NJH /NJS >> "%LOG_FILE%" 2>&1
+if errorlevel 8 (
+    echo [%date% %time%] HATA: Dosya kopyalama basarisiz (robocopy kodu %errorlevel%). Yedekten geri yukleniyor...>> "%LOG_FILE%"
+    if exist "${backupDir}" (
+        robocopy "${backupDir}" "${serverDir}" /E /R:3 /W:2 /NFL /NDL /NJH /NJS >> "%LOG_FILE%" 2>&1
+        echo [%date% %time%] Yedek geri yuklendi.>> "%LOG_FILE%"
+    )
+    goto restart
+)
+
+cd /d "${serverDir}"
+where npm >nul 2>&1
+if not errorlevel 1 (
+    echo [%date% %time%] npm bagimliliklari denetleniyor...>> "%LOG_FILE%"
+    call npm install --omit=dev >> "%LOG_FILE%" 2>&1
+) else (
+    echo [%date% %time%] Sistemde npm bulunamadi; mevcut node_modules korunuyor.>> "%LOG_FILE%"
+)
+
+:restart
+cd /d "${serverDir}"
+echo [%date% %time%] Sunucu yeniden baslatiliyor...>> "%LOG_FILE%"
+schtasks /query /tn "IdleBoardServer" >nul 2>&1
+if not errorlevel 1 (
+    schtasks /run /tn "IdleBoardServer" >> "%LOG_FILE%" 2>&1
+    if not errorlevel 1 (
+        echo [%date% %time%] IdleBoardServer Windows gorevi ile yeniden baslatildi.>> "%LOG_FILE%"
+        goto cleanup
+    )
+    echo [%date% %time%] UYARI: Windows gorevi baslatilamadi, gomulu node.exe ile baslatiliyor...>> "%LOG_FILE%"
+)
+
+if not exist "%NODE_EXE%" set "NODE_EXE=${path.join(serverDir, 'node.exe')}"
+start "" /B "%NODE_EXE%" "${serverEntry}"
+echo [%date% %time%] Sunucu "%NODE_EXE%" ile yeniden baslatildi.>> "%LOG_FILE%"
+
+:cleanup
+timeout /t 2 /nobreak >nul
+rd /s /q "${tempDir}" >nul 2>&1
+exit /b 0
+`;
+}
+
 function registerUpdateRoutes(app, context) {
     const { requireAuth, getClients, getConnectedClientCount, logActivity, rootDir } = context;
 
@@ -388,8 +473,8 @@ function registerUpdateRoutes(app, context) {
             console.log('[Güncelleme] Güncelleme betiği hazırlanıyor.');
 
             // Geri dönüş için mevcut kodun yedeğini data klasörüne al (veri dizinleri güncelleme tarafından korunur)
+            const backupDir = path.join(serverDir, 'data', 'update-backup');
             try {
-                const backupDir = path.join(serverDir, 'data', 'update-backup');
                 fs.rmSync(backupDir, { recursive: true, force: true });
                 fs.mkdirSync(backupDir, { recursive: true });
                 for (const entry of ['server.js', 'package.json', 'updateManager.js', 'src', 'public']) {
@@ -403,31 +488,15 @@ function registerUpdateRoutes(app, context) {
 
             if (process.platform === 'win32') {
                 const scriptPath = path.join(tempDir, 'apply_server_update.cmd');
-                const scriptContent = `@echo off
-chcp 65001 >nul
-echo [IdleBoard Sunucu Güncelleyici] Sunucu sürecinin (PID: ${currentPid}) kapanması bekleniyor...
-:waitloop
-tasklist /fi "PID eq ${currentPid}" | findstr "${currentPid}" >nul
-if not errorlevel 1 (
-    timeout /t 1 /nobreak >nul
-    goto waitloop
-)
-timeout /t 1 /nobreak >nul
-
-echo [IdleBoard Sunucu Güncelleyici] Dosyalar güncelleniyor (veri ve resim dizinleri korunuyor)...
-robocopy "${sourceDir}" "${serverDir}" /E /XD data images thumbnails node_modules .git /XF .env /NFL /NDL /NJH /NJS >nul 2>&1
-
-echo [IdleBoard Sunucu Güncelleyici] Bağımlılıklar denetleniyor...
-cd /d "${serverDir}"
-call npm install --omit=dev >nul 2>&1
-
-echo [IdleBoard Sunucu Güncelleyici] Sunucu yeniden başlatılıyor...
-start "" node server.js
-
-timeout /t 2 /nobreak >nul
-rd /s /q "${tempDir}" >nul 2>&1
-exit
-`;
+                const scriptContent = buildWindowsServerUpdateScript({
+                    currentPid,
+                    sourceDir,
+                    serverDir,
+                    backupDir,
+                    tempDir,
+                    nodeExePath: process.execPath,
+                    targetVersion
+                });
                 fs.writeFileSync(scriptPath, scriptContent, 'utf8');
 
                 res.json({
@@ -440,7 +509,8 @@ exit
                     try {
                         spawn('cmd.exe', ['/c', scriptPath], {
                             detached: true,
-                            stdio: 'ignore'
+                            stdio: 'ignore',
+                            windowsHide: true
                         }).unref();
                     } catch (e) {
                         serverUpdateInProgress = false;
@@ -452,14 +522,26 @@ exit
             } else {
                 const scriptPath = path.join(tempDir, 'apply_server_update.sh');
                 const scriptContent = `#!/bin/sh
+waited=0
 while kill -0 ${currentPid} 2>/dev/null; do
+    waited=$((waited + 1))
+    if [ "$waited" -ge 60 ]; then
+        rm -rf "${tempDir}"
+        exit 1
+    fi
     sleep 1
 done
 sleep 1
-rsync -a --exclude "data" --exclude "images" --exclude "thumbnails" --exclude "node_modules" --exclude ".git" --exclude ".env" "${sourceDir}/" "${serverDir}/"
+if ! rsync -a --exclude "data" --exclude "images" --exclude "thumbnails" --exclude "logs" --exclude "node_modules" --exclude ".git" --exclude ".env" "${sourceDir}/" "${serverDir}/"; then
+    if [ -d "${backupDir}" ]; then
+        rsync -a "${backupDir}/" "${serverDir}/"
+    fi
+fi
 cd "${serverDir}"
-npm install --omit=dev
-nohup node server.js >/dev/null 2>&1 &
+if command -v npm >/dev/null 2>&1; then
+    npm install --omit=dev
+fi
+nohup "${process.execPath}" "${path.join(serverDir, 'server.js')}" >/dev/null 2>&1 &
 rm -rf "${tempDir}"
 `;
                 fs.writeFileSync(scriptPath, scriptContent, { mode: 0o755 });
@@ -518,6 +600,7 @@ module.exports = {
     isNewerVersion,
     parseSemver,
     buildUpdateStatusResponse,
+    buildWindowsServerUpdateScript,
     registerUpdateRoutes,
     checkAllUpdates,
     _setUpdateCacheForTests,

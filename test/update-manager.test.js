@@ -62,3 +62,26 @@ test('UpdateManager: Bağlı ekran aynı sürümdeyse hasUpdate false, daha eski
     assert.strictEqual(newerServer.server.hasUpdate, true);
     assert.strictEqual(newerServer.client.hasUpdate, false);
 });
+
+test('UpdateManager: Windows güncelleme betiği gömülü node.exe, görev zamanlayıcı, timeout, log ve rollback içerir', () => {
+    const script = updateManager.buildWindowsServerUpdateScript({
+        currentPid: 4321,
+        sourceDir: 'C:\\Temp\\upd\\extracted',
+        serverDir: 'C:\\Program Files\\IdleBoard Server',
+        backupDir: 'C:\\Program Files\\IdleBoard Server\\data\\update-backup',
+        tempDir: 'C:\\Temp\\upd',
+        nodeExePath: 'C:\\Program Files\\IdleBoard Server\\node.exe',
+        targetVersion: '1.2.0'
+    });
+
+    assert.ok(script.includes('set "NODE_EXE=C:\\Program Files\\IdleBoard Server\\node.exe"'));
+    assert.ok(script.includes('schtasks /query /tn "IdleBoardServer"'));
+    assert.ok(script.includes('schtasks /run /tn "IdleBoardServer"'));
+    assert.ok(script.includes('start "" /B "%NODE_EXE%" "C:\\Program Files\\IdleBoard Server\\server.js"'));
+    assert.ok(!script.includes('start "" node server.js'));
+    assert.ok(script.includes('if %waited% geq 60 goto timeout_exit'));
+    assert.ok(script.includes('where npm >nul 2>&1'));
+    assert.ok(script.includes('robocopy "C:\\Program Files\\IdleBoard Server\\data\\update-backup"'));
+    assert.ok(script.includes('update.log'));
+});
+
