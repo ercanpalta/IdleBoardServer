@@ -6544,17 +6544,14 @@
         }
 
         function updateGalleryFilterCounts() {
-            const regularImages = getRegularGalleryImages();
-            const rotationAlbumCount = Array.isArray(dailyRotationAlbums) ? dailyRotationAlbums.length : 0;
-            let regularInAlbums = 0;
-            for (const fileName of regularImages) {
-                if (getMediaOwnerAlbum(fileName)) {
-                    regularInAlbums += 1;
+            const total = galleryImages.length;
+            let inAlbums = 0;
+            for (const fileName of galleryImages) {
+                if (getMediaOwnerAlbum(fileName) || getDailyRotationLockForFile(fileName)) {
+                    inAlbums += 1;
                 }
             }
-            const unassigned = regularImages.length - regularInAlbums;
-            const inAlbums = regularInAlbums + rotationAlbumCount;
-            const total = regularImages.length + rotationAlbumCount;
+            const unassigned = total - inAlbums;
 
             const countAllEl = document.getElementById('galleryFilterCountAll');
             const countUnassignedEl = document.getElementById('galleryFilterCountUnassigned');
