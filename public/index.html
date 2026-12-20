@@ -3672,7 +3672,7 @@
                     <article class="metric-card mode" id="metricCardMode" onclick="showStream()" role="button" tabindex="0" title="Yayın akışını yönetmek için tıkla" style="cursor: pointer;">
                         <div class="metric-top"><span>Akış modu</span><span class="metric-icon"><svg class="icon"><use id="dashboardModeIcon" href="#icon-radio"></use></svg></span></div>
                         <div id="dashboardModeStatus" class="metric-value status-text text-loop">Döngüde</div>
-                        <div id="dashboardModeCaption" class="metric-caption">Görseller sırayla geçiyor</div>
+                        <div id="dashboardModeCaption" class="metric-caption">Görseller sürekli değişiyor</div>
                     </article>
                 </section>
             </div>
@@ -5679,7 +5679,7 @@
                     modeStatus.className = `metric-value status-text ${isPinned ? 'text-pinned' : 'text-loop'}`;
                 }
                 if (modeCaption) {
-                    modeCaption.innerText = isPinned ? 'Görsel ekranda sabit tutuluyor' : 'Görseller sırayla geçiyor';
+                    modeCaption.innerText = isPinned ? 'Görsel ekranda sabit tutuluyor' : 'Görseller sürekli değişiyor';
                 }
                 if (modeIcon) {
                     modeIcon.setAttribute('href', isPinned ? '#icon-pin' : '#icon-radio');
