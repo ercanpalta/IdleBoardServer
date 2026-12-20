@@ -6283,57 +6283,7 @@
                 return;
             }
 
-            // 1. Günlük rotasyondaki albümler için tekil medyalar yerine en başta Albüm Kartları gösterilir
-            rotationAlbums.forEach(album => {
-                const albumCard = document.createElement('article');
-                albumCard.className = 'card gallery-rotation-album-card';
-                albumCard.dataset.albumId = album.id;
-                albumCard.tabIndex = 0;
-                albumCard.setAttribute('role', 'button');
-                albumCard.setAttribute('aria-label', `${album.name} albümüne git (Günlük Rotasyon)`);
-
-                const coverSrc = album.coverImage ? `/thumbnails/${encodeURIComponent(album.coverImage)}` : '';
-                const isCoverVid = Boolean(album.coverImage && isVideoExtension(album.coverImage));
-                const activeCount = typeof album.activeMediaCount === 'number'
-                    ? album.activeMediaCount
-                    : (Array.isArray(album.activeRotationFiles) ? album.activeRotationFiles.length : 0);
-                const totalMedia = typeof album.totalMedia === 'number' ? album.totalMedia : 0;
-
-                albumCard.innerHTML = `
-                    <div class="gallery-rotation-cover-wrap">
-                        <span class="gallery-rotation-pill">
-                            <svg class="icon" aria-hidden="true"><use href="#icon-album-stack"></use></svg>
-                            <span>Günlük Rotasyon · ${activeCount}/${totalMedia}</span>
-                        </span>
-                        ${coverSrc ? `
-                            <img src="${coverSrc}" alt="${escapeHtml(album.name)}" loading="lazy" onerror="this.parentElement.innerHTML='<span class=\\'gallery-rotation-pill\\'><svg class=\\'icon\\' aria-hidden=\\'true\\'><use href=\\'#icon-album-stack\\'></use></svg><span>Günlük Rotasyon · ${activeCount}/${totalMedia}</span></span><div class=\\'gallery-rotation-cover-empty\\'><svg class=\\'icon\\'><use href=\\'#icon-album-stack\\'></use></svg><span>Önizleme yok</span></div>'">
-                            ${isCoverVid ? '<span class="album-media-badge-video">▶ Video</span>' : ''}
-                        ` : `
-                            <div class="gallery-rotation-cover-empty">
-                                <svg class="icon"><use href="#icon-album-stack"></use></svg>
-                                <span>Henüz medya yok</span>
-                            </div>
-                        `}
-                    </div>
-                    <div class="gallery-rotation-card-body">
-                        <div class="gallery-rotation-card-title-row">
-                            <svg class="icon" aria-hidden="true"><use href="#icon-album-stack"></use></svg>
-                            <span class="gallery-rotation-card-title" title="${escapeHtml(album.name)}">${escapeHtml(album.name)}</span>
-                        </div>
-                        <span class="gallery-rotation-card-sub">Albümü aç →</span>
-                    </div>
-                `;
-                albumCard.addEventListener('click', () => openAlbumFromGallery(album.id));
-                albumCard.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openAlbumFromGallery(album.id);
-                    }
-                });
-                grid.appendChild(albumCard);
-            });
-
-            // 2. Günlük rotasyonda olmayan tekil medyalar (albümsüz + normal albümlerdekiler)
+            // 1. Günlük rotasyonda olmayan tekil medyalar (albümsüz + normal albümlerdekiler)
             regularImages.forEach(fileName => {
                 const ownerAlbum = getMediaOwnerAlbum(fileName);
                 const isMarkedDelete = currentGalleryDeleteSelection.has(fileName);
@@ -6446,6 +6396,56 @@
                 card.append(image, cardBody);
                 setGalleryImageVisibility(card, isVisible);
                 grid.appendChild(card);
+            });
+
+            // 2. Günlük rotasyondaki albümler için tekil medyalar yerine en sonda Albüm Kartları gösterilir
+            rotationAlbums.forEach(album => {
+                const albumCard = document.createElement('article');
+                albumCard.className = 'card gallery-rotation-album-card';
+                albumCard.dataset.albumId = album.id;
+                albumCard.tabIndex = 0;
+                albumCard.setAttribute('role', 'button');
+                albumCard.setAttribute('aria-label', `${album.name} albümüne git (Günlük Rotasyon)`);
+
+                const coverSrc = album.coverImage ? `/thumbnails/${encodeURIComponent(album.coverImage)}` : '';
+                const isCoverVid = Boolean(album.coverImage && isVideoExtension(album.coverImage));
+                const activeCount = typeof album.activeMediaCount === 'number'
+                    ? album.activeMediaCount
+                    : (Array.isArray(album.activeRotationFiles) ? album.activeRotationFiles.length : 0);
+                const totalMedia = typeof album.totalMedia === 'number' ? album.totalMedia : 0;
+
+                albumCard.innerHTML = `
+                    <div class="gallery-rotation-cover-wrap">
+                        <span class="gallery-rotation-pill">
+                            <svg class="icon" aria-hidden="true"><use href="#icon-album-stack"></use></svg>
+                            <span>Günlük Rotasyon · ${activeCount}/${totalMedia}</span>
+                        </span>
+                        ${coverSrc ? `
+                            <img src="${coverSrc}" alt="${escapeHtml(album.name)}" loading="lazy" onerror="this.parentElement.innerHTML='<span class=\\'gallery-rotation-pill\\'><svg class=\\'icon\\' aria-hidden=\\'true\\'><use href=\\'#icon-album-stack\\'></use></svg><span>Günlük Rotasyon · ${activeCount}/${totalMedia}</span></span><div class=\\'gallery-rotation-cover-empty\\'><svg class=\\'icon\\'><use href=\\'#icon-album-stack\\'></use></svg><span>Önizleme yok</span></div>'">
+                            ${isCoverVid ? '<span class="album-media-badge-video">▶ Video</span>' : ''}
+                        ` : `
+                            <div class="gallery-rotation-cover-empty">
+                                <svg class="icon"><use href="#icon-album-stack"></use></svg>
+                                <span>Henüz medya yok</span>
+                            </div>
+                        `}
+                    </div>
+                    <div class="gallery-rotation-card-body">
+                        <div class="gallery-rotation-card-title-row">
+                            <svg class="icon" aria-hidden="true"><use href="#icon-album-stack"></use></svg>
+                            <span class="gallery-rotation-card-title" title="${escapeHtml(album.name)}">${escapeHtml(album.name)}</span>
+                        </div>
+                        <span class="gallery-rotation-card-sub">Albümü aç →</span>
+                    </div>
+                `;
+                albumCard.addEventListener('click', () => openAlbumFromGallery(album.id));
+                albumCard.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openAlbumFromGallery(album.id);
+                    }
+                });
+                grid.appendChild(albumCard);
             });
             applyGalleryAlbumFilter();
             updateGalleryDeleteSelectionUI();
