@@ -6834,20 +6834,37 @@
         function updateGallerySelectionStatus(statusSuffix = '') {
             const selectedImages = getSelectedGalleryImages();
             const selectedSet = new Set(selectedImages);
-            const regularImages = getRegularGalleryImages();
+            const allMediaSet = new Set(galleryImages);
             const visibleCards = getVisibleGalleryCards();
             const visibleSelectedImages = getVisibleSelectedGalleryImages();
             const savedRegular = getSavedRegularGallerySelection();
             galleryDirty = selectedSet.size !== savedRegular.size
                 || [...selectedSet].some(fileName => !savedRegular.has(fileName));
+
+            const activeRotationInGallery = [...activeAlbumImages].filter(fn => allMediaSet.has(fn));
+            const totalActiveSelectedCount = new Set([...selectedImages, ...activeRotationInGallery]).size;
+            const totalMediaCount = galleryImages.length;
+
             const visibleRotationCount = currentGalleryAlbumFilter !== 'unassigned'
                 ? (Array.isArray(dailyRotationAlbums) ? dailyRotationAlbums.length : 0)
                 : 0;
             const status = document.getElementById('galleryStatus');
             const rotationPart = visibleRotationCount > 0 ? ` · ${visibleRotationCount} rotasyon albümü` : '';
-            const baseText = currentGalleryAlbumFilter === 'all'
-                ? `${selectedImages.length} / ${regularImages.length} görsel seçili${rotationPart}`
-                : `${visibleSelectedImages.length} / ${visibleCards.length} seçili · Toplam ${selectedImages.length}/${regularImages.length}${rotationPart}`;
+
+            let baseText;
+            if (currentGalleryAlbumFilter === 'all') {
+                baseText = `${totalActiveSelectedCount} / ${totalMediaCount} görsel seçili${rotationPart}`;
+            } else if (currentGalleryAlbumFilter === 'in_albums') {
+                const inAlbumTotal = galleryImages.filter(fn => Boolean(getMediaOwnerAlbum(fn) || getDailyRotationLockForFile(fn))).length;
+                const inAlbumSelected = new Set([
+                    ...visibleSelectedImages,
+                    ...activeRotationInGallery
+                ]).size;
+                baseText = `${inAlbumSelected} / ${inAlbumTotal} seçili · Toplam ${totalActiveSelectedCount}/${totalMediaCount}${rotationPart}`;
+            } else {
+                baseText = `${visibleSelectedImages.length} / ${visibleCards.length} seçili · Toplam ${totalActiveSelectedCount}/${totalMediaCount}`;
+            }
+
             const suffixText = statusSuffix
                 ? ` · ${statusSuffix}`
                 : (galleryDirty ? ' · Kaydedilmemiş değişiklikler' : '');
