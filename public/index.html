@@ -2361,13 +2361,64 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
+        .gallery-rotation-card-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            height: 36px;
+        }
         .gallery-rotation-card-sub {
             display: inline-flex;
             align-items: center;
-            height: 36px;
             font-size: 12px;
             font-weight: 600;
             color: #0e7490;
+            white-space: nowrap;
+        }
+        .gallery-rotation-lock-btn {
+            position: relative;
+            background: #f1f5f9;
+            color: #64748b;
+            border-color: #cbd5e1;
+            cursor: not-allowed;
+        }
+        .gallery-rotation-lock-btn:hover,
+        .gallery-rotation-lock-btn:focus-visible {
+            background: #e2e8f0;
+            color: #334155;
+            border-color: #94a3b8;
+            outline: none;
+        }
+        .gallery-rotation-lock-tooltip {
+            position: absolute;
+            bottom: calc(100% + 6px);
+            right: 0;
+            width: max-content;
+            max-width: 176px;
+            padding: 6px 9px;
+            border-radius: 7px;
+            background: rgba(15, 23, 42, 0.94);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            font-size: 11.5px;
+            font-weight: 500;
+            line-height: 1.35;
+            white-space: normal;
+            text-align: left;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+            pointer-events: none;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(3px);
+            transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+            z-index: 6;
+        }
+        .gallery-rotation-lock-btn:hover .gallery-rotation-lock-tooltip,
+        .gallery-rotation-lock-btn:focus-visible .gallery-rotation-lock-tooltip {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
         }
 
         /* Albümler Araç Çubuğu ve Kart Izgarası */
@@ -3328,6 +3379,9 @@
         html[data-theme="dark"] .album-cover-tile-empty { color: #475569; }
         html[data-theme="dark"] .gallery-rotation-card-title { color: #f1f5f9; }
         html[data-theme="dark"] .gallery-rotation-card-sub { color: #67e8f9; }
+        html[data-theme="dark"] .gallery-rotation-lock-btn { background: #0f222d; color: #94a3b8; border-color: #1e3d4d; }
+        html[data-theme="dark"] .gallery-rotation-lock-btn:hover,
+        html[data-theme="dark"] .gallery-rotation-lock-btn:focus-visible { background: #16323e; color: #e2e8f0; border-color: #2c5264; }
         html[data-theme="dark"] .albums-toolbar { background: #0b1a20; border-color: #16323e; }
         html[data-theme="dark"] .albums-info-text { color: #94a3b8; }
         html[data-theme="dark"] .album-card { background: #0b1a20; border-color: #16323e; }
@@ -6520,9 +6574,25 @@
                             <svg class="icon" aria-hidden="true"><use href="#icon-album-stack"></use></svg>
                             <span class="gallery-rotation-card-title" title="${escapeHtml(album.name)}">${escapeHtml(album.name)}</span>
                         </div>
-                        <span class="gallery-rotation-card-sub">Albümü aç →</span>
+                        <div class="gallery-rotation-card-footer">
+                            <span class="gallery-rotation-card-sub">Albümü aç →</span>
+                            <button type="button" class="btn-small gallery-rotation-lock-btn" aria-label="Rotasyon modunda seçim yapılamaz">
+                                <svg class="icon" aria-hidden="true"><use href="#icon-lock"></use></svg>
+                                <span class="gallery-rotation-lock-tooltip">Rotasyon modunda seçim yapılamaz</span>
+                            </button>
+                        </div>
                     </div>
                 `;
+                const lockBtn = albumCard.querySelector('.gallery-rotation-lock-btn');
+                if (lockBtn) {
+                    lockBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        showAlbumNoticeModal({
+                            title: 'Günlük Rotasyon Modu',
+                            message: `"${album.name}" albümü günlük rotasyon modunda. Rotasyon modunda seçim yapılamaz; manuel seçim yapmak için albüm içinden günlük rotasyonu kapatmalısınız.`
+                        });
+                    });
+                }
                 albumCard.addEventListener('click', () => openAlbumFromGallery(album.id));
                 albumCard.addEventListener('keydown', (e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
