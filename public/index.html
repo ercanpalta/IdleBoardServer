@@ -4133,8 +4133,8 @@
                                     <span>Seçimi Kaydet</span>
                                 </button>
                                 <button id="deleteAlbumSelectedMediaButton" class="btn btn-danger-soft" type="button" onclick="confirmDeleteSelectedAlbumMedia()" hidden>
-                                    <svg class="icon"><use href="#icon-trash"></use></svg>
-                                    <span id="deleteAlbumSelectedMediaText">Seçilenleri Sil</span>
+                                    <svg class="icon"><use href="#icon-minus-circle"></use></svg>
+                                    <span id="deleteAlbumSelectedMediaText">Seçilenleri Kaldır</span>
                                 </button>
                                 <span id="albumMediaSelectionStatus" class="gallery-status" role="status" aria-live="polite">0 / 0 görsel seçili</span>
                             </div>
@@ -8231,7 +8231,7 @@
                     delBtn.classList.remove('is-delete-selected');
                     delBtn.setAttribute('aria-pressed', 'false');
                     const fn = c.dataset.filename || '';
-                    const delTitle = `Silinmek üzere seç: ${fn}`;
+                    const delTitle = `Albümden kaldırılmak üzere seç: ${fn}`;
                     delBtn.title = delTitle;
                     delBtn.setAttribute('aria-label', delTitle);
                 }
@@ -8342,7 +8342,7 @@
 
                 const deleteBadge = document.createElement('span');
                 deleteBadge.className = 'album-delete-mark-badge';
-                deleteBadge.innerText = 'Silinecek';
+                deleteBadge.innerText = 'Kaldırılacak';
                 card.appendChild(deleteBadge);
 
                 const image = document.createElement('img');
@@ -8378,11 +8378,11 @@
                 deleteButton.type = 'button';
                 deleteButton.setAttribute('aria-pressed', String(isMarkedDelete));
                 const delTitle = isMarkedDelete
-                    ? `Silme seçimini kaldır: ${fileName}`
-                    : `Silinmek üzere seç: ${fileName}`;
+                    ? `Albümden kaldırma seçimini iptal et: ${fileName}`
+                    : `Albümden kaldırılmak üzere seç: ${fileName}`;
                 deleteButton.title = delTitle;
                 deleteButton.setAttribute('aria-label', delTitle);
-                deleteButton.innerHTML = '<svg class="icon"><use href="#icon-trash"></use></svg>';
+                deleteButton.innerHTML = '<svg class="icon"><use href="#icon-minus-circle"></use></svg>';
                 deleteButton.addEventListener('click', (e) => {
                     e.stopPropagation();
                     toggleAlbumMediaDeleteSelection(fileName, card, deleteButton);
@@ -8460,7 +8460,7 @@
                 btn.hidden = count === 0;
             }
             if (textEl) {
-                textEl.innerText = count > 0 ? `Seçilenleri Sil (${count})` : 'Seçilenleri Sil';
+                textEl.innerText = count > 0 ? `Seçilenleri Kaldır (${count})` : 'Seçilenleri Kaldır';
             }
             updateAlbumClearSelectionButton();
         }
@@ -8480,8 +8480,8 @@
                 deleteButton.classList.toggle('is-delete-selected', isNowMarked);
                 deleteButton.setAttribute('aria-pressed', String(isNowMarked));
                 const delTitle = isNowMarked
-                    ? `Silme seçimini kaldır: ${fileName}`
-                    : `Silinmek üzere seç: ${fileName}`;
+                    ? `Albümden kaldırma seçimini iptal et: ${fileName}`
+                    : `Albümden kaldırılmak üzere seç: ${fileName}`;
                 deleteButton.title = delTitle;
                 deleteButton.setAttribute('aria-label', delTitle);
             }
@@ -8498,7 +8498,7 @@
             const count = toRemove.length;
             const proceed = await showAlbumConfirmModal({
                 title: 'Albümden Kaldır',
-                icon: '#icon-trash',
+                icon: '#icon-minus-circle',
                 iconColor: '#dc2626',
                 iconBg: 'rgba(239, 68, 68, 0.12)',
                 message: `Seçilen ${count} medya albümden kaldırılacak, emin misiniz? (Medya dosyaları galeride korunur.)`,
