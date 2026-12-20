@@ -134,7 +134,7 @@ router.get('/events', (req, res) => {
     });
 });
 
-// SSE Canlı Bağlantı Kalp Atışı (Keep-Alive / Heartbeat) Zamanlayıcısı (Her 15 saniyede bir)
+// SSE Canlı Bağlantı Kalp Atışı (Keep-Alive / Heartbeat) Zamanlayıcısı (Her 3 saniyede bir - 10 sn istemci zaman aşımı için güvenli aralık)
 setInterval(() => {
     if (state.clients.length === 0) return;
     const heartbeatComment = ': keep-alive\n\n';
@@ -143,6 +143,6 @@ setInterval(() => {
             client.res.write(heartbeatComment);
         } catch (err) {}
     }
-}, 5000);
+}, 3000);
 
 module.exports = router;
