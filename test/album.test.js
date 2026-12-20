@@ -167,14 +167,24 @@ test('Album REST API: Tam CRUD döngüsü ve aktif/pasif durum geçişleri', asy
     assert.strictEqual(bodyUpdate.album.name, 'Güncellenmiş İSG Albümü');
     assert.strictEqual(bodyUpdate.album.schedule.mode, 'all');
 
-    // 5. Albüm yayın durumu değiştirme (toggle)
+    // 5. Albüm günlük rotasyon durumu değiştirme (toggle: all -> daily_rotation -> all)
     const resToggle = await fetch(`${baseUrl}/api/albums/${createdAlbumId}/toggle`, {
         method: 'POST',
         headers
     });
     assert.strictEqual(resToggle.status, 200);
     const bodyToggle = await resToggle.json();
-    assert.strictEqual(bodyToggle.album.isActive, false);
+    assert.strictEqual(bodyToggle.album.schedule.mode, 'daily_rotation');
+    assert.strictEqual(bodyToggle.album.isDailyRotation, true);
+
+    const resToggleOff = await fetch(`${baseUrl}/api/albums/${createdAlbumId}/toggle`, {
+        method: 'POST',
+        headers
+    });
+    assert.strictEqual(resToggleOff.status, 200);
+    const bodyToggleOff = await resToggleOff.json();
+    assert.strictEqual(bodyToggleOff.album.schedule.mode, 'all');
+    assert.strictEqual(bodyToggleOff.album.isDailyRotation, false);
 
     // 6. Albümü silme
     const resDelete = await fetch(`${baseUrl}/api/albums/${createdAlbumId}`, {
@@ -191,7 +201,7 @@ test('Album REST API: Tam CRUD döngüsü ve aktif/pasif durum geçişleri', asy
     createdAlbumId = null;
 });
 
-test('Playlist Entegrasyonu: Ana akış seçimleri ile aktif albüm medyaları birleştirilir', (t) => {
+test('Playlist Entegrasyonu: Ana akış seçimleri ile günlük rotasyon albümü medyaları birleştirilir', (t) => {
     // Disk üzerindeki ilk mevcut görseli alalım
     let realImages = [];
     try {
@@ -206,76 +216,17 @@ test('Playlist Entegrasyonu: Ana akış seçimleri ile aktif albüm medyaları b
     const imgA = realImages[0];
     const imgB = realImages[1];
 
-    // Ana akışta yalnızca imgA seçili olsun
-    state.selectedImageFiles = new Set([imgA]);
-
-    // Albümde imgB olsun ve aktif olsun
-    const testAlbum = {
-        id: 'alb_playlist_integration_test',
-        name: 'Entegrasyon Test Albümü',
-        mediaFiles: [imgB],
-        isActive: true,
-        schedule: {
-            mode: 'all',
-            dailyCount: 1,
-            rotationOrder: 'sequential',
-            activeRotationFiles: []
-        },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-    };
-
     const currentAlbums = albumService.loadAlbums();
     const backupAlbums = [...currentAlbums];
     const backupSelection = new Set(state.selectedImageFiles);
-    albumService.saveAlbums([testAlbum]);
 
-    t.after(() => {
-        albumService.saveAlbums(backupAlbums);
-        state.selectedImageFiles = backupSelection;
-        if (state.slideshowTimer) {
-            clearTimeout(state.slideshowTimer);
-            state.slideshowTimer = null;
-        }
-    });
-
-    // getActiveSelectedImages çağrısı hem ana akıştaki imgA'yı hem albümdeki imgB'yi içermeli
-    const combined = playlist.getActiveSelectedImages();
-    assert.strictEqual(combined.includes(imgA), true, 'imgA ana akıştan dahil edilmeli');
-    assert.strictEqual(combined.includes(imgB), true, 'imgB aktif albümden dahil edilmeli');
-
-    // Albüm pasife alındığında imgB listeden çıkmalı
-    albumService.updateAlbum(testAlbum.id, { isActive: false });
-    const withoutAlbum = playlist.getActiveSelectedImages();
-    assert.strictEqual(withoutAlbum.includes(imgA), true);
-    assert.strictEqual(withoutAlbum.includes(imgB), false);
-});
-
-test('Playlist Entegrasyonu: Günlük rotasyon aktifleştirildiğinde seçilen görseller canlı akışa anında yansır ve isim değişikliğinde rotasyon sıfırlanmaz', (t) => {
-    let realImages = [];
-    try {
-        realImages = fs.readdirSync(cfg.IMAGES_DIR).filter(f => /\.(jpg|jpeg|png|webp)$/i.test(f));
-    } catch (e) {}
-
-    if (realImages.length < 2) {
-        return;
-    }
-
-    const imgA = realImages[0];
-    const imgB = realImages[1];
-
-    const backupSelection = new Set(state.selectedImageFiles);
-    const backupLastBroadcast = { ...state.lastBroadcast };
-    const backupAlbums = [...albumService.loadAlbums()];
-
+    // Ana akışta yalnızca imgA seçili olsun
+    state.selectedImageFiles = new Set([imgA]);
     albumService.saveAlbums([]);
-    state.selectedImageFiles = new Set();
-    state.lastBroadcast = { fileName: null, time: null };
 
     const created = albumService.createAlbum({
-        name: 'Günlük Canlı Test',
-        mediaFiles: [imgA, imgB],
-        isActive: false,
+        name: 'Entegrasyon Test Albümü',
+        mediaFiles: [imgB],
         schedule: {
             mode: 'daily_rotation',
             dailyCount: 1,
@@ -287,42 +238,25 @@ test('Playlist Entegrasyonu: Günlük rotasyon aktifleştirildiğinde seçilen g
         try { albumService.deleteAlbum(created.id); } catch (e) {}
         albumService.saveAlbums(backupAlbums);
         state.selectedImageFiles = backupSelection;
-        state.lastBroadcast = backupLastBroadcast;
         if (state.slideshowTimer) {
             clearTimeout(state.slideshowTimer);
             state.slideshowTimer = null;
         }
     });
 
-    // Pasifken aktif listede olmamalı
-    assert.strictEqual(playlist.getActiveSelectedImages().length, 0);
+    // getActiveSelectedImages çağrısı hem ana akıştaki imgA'yı hem günlük rotasyon albümündeki imgB'yi içermeli
+    const combined = playlist.getActiveSelectedImages();
+    assert.strictEqual(combined.includes(imgA), true, 'imgA ana akıştan dahil edilmeli');
+    assert.strictEqual(combined.includes(imgB), true, 'imgB günlük rotasyon albümünden dahil edilmeli');
 
-    // Günlük rotasyon ile aktifleştirildiğinde canlı yayın listesine ve son yayına anında yansımalı
-    const updated = albumService.updateAlbum(created.id, {
-        isActive: true,
-        schedule: { mode: 'daily_rotation', dailyCount: 1, rotationOrder: 'sequential' }
-    });
-    assert.strictEqual(updated.isActive, true);
-    assert.strictEqual(updated.schedule.activeRotationFiles.length, 1);
-
-    const activeList = playlist.getActiveSelectedImages();
-    assert.deepStrictEqual(activeList, updated.schedule.activeRotationFiles);
-    assert.strictEqual(state.lastBroadcast.fileName, updated.schedule.activeRotationFiles[0]);
-
-    // Sadece albüm adı güncellendiğinde günün rotasyon seçimi değişmemeli
-    const beforeRename = [...updated.schedule.activeRotationFiles];
-    const renamed = albumService.updateAlbum(created.id, { name: 'Günlük Canlı Test Yeni Ad' });
-    assert.deepStrictEqual(renamed.schedule.activeRotationFiles, beforeRename);
-
-    // Günlük rotasyonlu albüm kapatılıp tekrar açıldığında aynı rotasyon seçimleri korunmalı
-    albumService.updateAlbum(created.id, { isActive: false });
-    assert.strictEqual(playlist.getActiveSelectedImages().length, 0);
-    const reopenedDaily = albumService.updateAlbum(created.id, { isActive: true });
-    assert.deepStrictEqual(reopenedDaily.schedule.activeRotationFiles, beforeRename);
-    assert.deepStrictEqual(playlist.getActiveSelectedImages(), beforeRename);
+    // Günlük rotasyon kapatıldığında imgB listeden çıkmalı
+    albumService.toggleAlbumDailyRotation(created.id);
+    const withoutAlbum = playlist.getActiveSelectedImages();
+    assert.strictEqual(withoutAlbum.includes(imgA), true);
+    assert.strictEqual(withoutAlbum.includes(imgB), false);
 });
 
-test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıldığında korunur ve açıldığında tekrar yayınlanır', async (t) => {
+test('Playlist Entegrasyonu: Günlük rotasyon kapatılıp açıldığında manuel seçimler temizlenir ve kaldığı yerden devam eder', (t) => {
     let realImages = [];
     try {
         realImages = fs.readdirSync(cfg.IMAGES_DIR).filter(f => /\.(jpg|jpeg|png|webp)$/i.test(f));
@@ -340,21 +274,23 @@ test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıld
     const backupAlbums = [...albumService.loadAlbums()];
 
     albumService.saveAlbums([]);
-    state.selectedImageFiles = new Set();
+    playlist.saveSelectedImages([]);
     state.lastBroadcast = { fileName: null, time: null };
 
     const created = albumService.createAlbum({
-        name: 'Manuel Seçim Koruma Testi',
+        name: 'Günlük Canlı Test',
         mediaFiles: [imgA, imgB],
-        selectedMediaFiles: [imgA],
-        isActive: true,
-        schedule: { mode: 'all', dailyCount: 1, rotationOrder: 'sequential' }
+        schedule: {
+            mode: 'all',
+            dailyCount: 1,
+            rotationOrder: 'sequential'
+        }
     });
 
     t.after(() => {
         try { albumService.deleteAlbum(created.id); } catch (e) {}
         albumService.saveAlbums(backupAlbums);
-        state.selectedImageFiles = backupSelection;
+        playlist.saveSelectedImages([...backupSelection]);
         state.lastBroadcast = backupLastBroadcast;
         if (state.slideshowTimer) {
             clearTimeout(state.slideshowTimer);
@@ -362,20 +298,84 @@ test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıld
         }
     });
 
-    // Yalnızca seçilen imgA yayında olmalı
-    assert.deepStrictEqual(playlist.getActiveSelectedImages(), [imgA]);
-
-    // Yayın kapatıldığında akıştan çıkmalı ama selectedMediaFiles korunmalı
-    const paused = albumService.updateAlbum(created.id, { isActive: false });
-    assert.deepStrictEqual(paused.selectedMediaFiles, [imgA]);
+    // Rotasyon kapalıyken ve manuel seçim yokken aktif listede olmamalı
     assert.strictEqual(playlist.getActiveSelectedImages().length, 0);
 
-    // Yayın tekrar açıldığında aynı imgA seçimi otomatik olarak geri gelmeli
-    const resumed = albumService.updateAlbum(created.id, { isActive: true });
-    assert.deepStrictEqual(resumed.selectedMediaFiles, [imgA]);
+    // Günlük rotasyon açıldığında canlı yayın listesine ve son yayına anında yansımalı
+    const updated = albumService.updateAlbum(created.id, {
+        schedule: { mode: 'daily_rotation', dailyCount: 1, rotationOrder: 'sequential' }
+    });
+    assert.strictEqual(updated.isDailyRotation, true);
+    assert.strictEqual(updated.schedule.activeRotationFiles.length, 1);
+
+    const activeList = playlist.getActiveSelectedImages();
+    assert.deepStrictEqual(activeList, updated.schedule.activeRotationFiles);
+    assert.strictEqual(state.lastBroadcast.fileName, updated.schedule.activeRotationFiles[0]);
+
+    // Sadece albüm adı güncellendiğinde günün rotasyon seçimi değişmemeli
+    const beforeRename = [...updated.schedule.activeRotationFiles];
+    const renamed = albumService.updateAlbum(created.id, { name: 'Günlük Canlı Test Yeni Ad' });
+    assert.deepStrictEqual(renamed.schedule.activeRotationFiles, beforeRename);
+
+    // Günlük rotasyon kapatıldığında medyalar serbestçe manuel seçilebilmeli;
+    // tekrar açıldığında manuel seçimler temizlenip kaldığı rotasyondan devam etmeli
+    albumService.toggleAlbumDailyRotation(created.id);
+    assert.strictEqual(playlist.getActiveSelectedImages().length, 0);
+
+    const nonRotFile = beforeRename[0] === imgA ? imgB : imgA;
+    albumService.updateAlbum(created.id, { selectedMediaFiles: [nonRotFile] });
+    assert.deepStrictEqual(playlist.getActiveSelectedImages(), [nonRotFile]);
+    assert.strictEqual(state.selectedImageFiles.has(nonRotFile), true);
+
+    const reopenedDaily = albumService.toggleAlbumDailyRotation(created.id);
+    assert.strictEqual(state.selectedImageFiles.has(nonRotFile), false);
+    assert.deepStrictEqual(reopenedDaily.schedule.activeRotationFiles, beforeRename);
+    assert.deepStrictEqual(playlist.getActiveSelectedImages(), beforeRename);
+});
+
+test('Normal Albüm Seçimi ve Galeri Senkronizasyonu: Rotasyon kapalıyken tek kaynak seçimi, açıkken dailyRotationAlbums döner', async (t) => {
+    let realImages = [];
+    try {
+        realImages = fs.readdirSync(cfg.IMAGES_DIR).filter(f => /\.(jpg|jpeg|png|webp)$/i.test(f));
+    } catch (e) {}
+
+    if (realImages.length < 2) {
+        return;
+    }
+
+    const imgA = realImages[0];
+    const imgB = realImages[1];
+
+    const backupSelection = new Set(state.selectedImageFiles);
+    const backupLastBroadcast = { ...state.lastBroadcast };
+    const backupAlbums = [...albumService.loadAlbums()];
+
+    albumService.saveAlbums([]);
+    playlist.saveSelectedImages([]);
+    state.lastBroadcast = { fileName: null, time: null };
+
+    const created = albumService.createAlbum({
+        name: 'Normal Albüm Testi',
+        mediaFiles: [imgA, imgB],
+        selectedMediaFiles: [imgA],
+        schedule: { mode: 'all', dailyCount: 1, rotationOrder: 'sequential' }
+    });
+
+    t.after(() => {
+        try { albumService.deleteAlbum(created.id); } catch (e) {}
+        albumService.saveAlbums(backupAlbums);
+        playlist.saveSelectedImages([...backupSelection]);
+        state.lastBroadcast = backupLastBroadcast;
+        if (state.slideshowTimer) {
+            clearTimeout(state.slideshowTimer);
+            state.slideshowTimer = null;
+        }
+    });
+
+    // Normal albümde seçilen imgA doğrudan state.selectedImageFiles'a ve yayına yansır
+    assert.strictEqual(state.selectedImageFiles.has(imgA), true);
     assert.deepStrictEqual(playlist.getActiveSelectedImages(), [imgA]);
 
-    // Galeri API'si albüm yayındayken albumActiveImages içinde imgA dönmeli, kapalıyken boş dönmeli
     const galleryRouter = require('../src/routes/gallery');
     const app = express();
     app.use(express.json());
@@ -385,14 +385,22 @@ test('Albüm Yayını Kapat/Aç: Manuel seçimler (selectedMediaFiles) kapatıld
     const token = auth.registerToken();
     const baseUrl = `http://127.0.0.1:${srv.address().port}`;
     try {
-        const resOn = await fetch(`${baseUrl}/api/gallery`, { headers: { 'x-admin-token': token } });
-        const bodyOn = await resOn.json();
-        assert.deepStrictEqual(bodyOn.albumActiveImages, [imgA]);
+        // Rotasyon kapalıyken selectedImages içinde imgA bulunur, dailyRotationAlbums boştur
+        const resNormal = await fetch(`${baseUrl}/api/gallery`, { headers: { 'x-admin-token': token } });
+        const bodyNormal = await resNormal.json();
+        assert.deepStrictEqual(bodyNormal.selectedImages, [imgA]);
+        assert.deepStrictEqual(bodyNormal.dailyRotationAlbums, []);
+        assert.deepStrictEqual(bodyNormal.dailyRotationLockedFiles, {});
 
-        albumService.updateAlbum(created.id, { isActive: false });
-        const resOff = await fetch(`${baseUrl}/api/gallery`, { headers: { 'x-admin-token': token } });
-        const bodyOff = await resOff.json();
-        assert.deepStrictEqual(bodyOff.albumActiveImages, []);
+        // Günlük rotasyon açıldığında selectedImages temizlenir ve dailyRotationAlbums içinde albüm kartı döner
+        albumService.toggleAlbumDailyRotation(created.id);
+        const resRot = await fetch(`${baseUrl}/api/gallery`, { headers: { 'x-admin-token': token } });
+        const bodyRot = await resRot.json();
+        assert.deepStrictEqual(bodyRot.selectedImages, []);
+        assert.strictEqual(bodyRot.dailyRotationAlbums.length, 1);
+        assert.strictEqual(bodyRot.dailyRotationAlbums[0].id, created.id);
+        assert.strictEqual(bodyRot.dailyRotationLockedFiles[imgA].albumId, created.id);
+        assert.strictEqual(bodyRot.dailyRotationLockedFiles[imgB].albumId, created.id);
     } finally {
         auth.activeTokens.delete(token);
         if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
